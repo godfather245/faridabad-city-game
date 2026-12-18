@@ -17,7 +17,7 @@
   { "id": "sector-21c-market", "name": "Sector 21C market", "kind": "market", "level": "hub", "at": null, "conf": "missing", "notes": "Sector 21C area centre is 28.43016, 77.29561 (game 1537.7, 1766.1); the market spot itself is unknown." },
 
   { "id": "mr-charmwood", "name": "Manav Rachna, Charmwood", "kind": "school", "level": "landmark", "at": null, "conf": "missing", "notes": "OSM has 'Manav Rachna International School' at 28.49502, 77.28798 (game -114.4, -5252.7): ask the user if that is the Charmwood one." },
-  { "id": "dps", "name": "DPS Faridabad", "kind": "school", "level": "landmark", "at": null, "conf": "missing", "notes": "Two OSM candidates: 28.41993, 77.31197 (game 3269.7, 2684.7) and 28.39091, 77.34901 (game 7273.5, 5406.9, outside the slice). Ask which." },
+  { "id": "dps", "name": "DPS Faridabad", "kind": "school", "level": "landmark", "at": [28.41993, 77.31197], "xz": [3269.7, 2684.7], "conf": "confirmed", "source": "user", "notes": "Confirmed by the user (Dec 2026)." },
   { "id": "mdis-19", "name": "MDIS, Sector 19", "kind": "school", "level": "landmark", "at": null, "conf": "missing" },
   { "id": "mris-21c", "name": "MRIS, Sector 21C", "kind": "school", "level": "landmark", "at": null, "conf": "missing" },
 

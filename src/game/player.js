@@ -7,7 +7,7 @@ const RADIUS = 0.32, HEIGHT = 1.72, STEP = 0.62;
 export class Player {
   constructor(world, scene, camera, opts) {
     this.w = world; this.camera = camera;
-    this.person = makePerson({ gender: opts.gender, style: 'casual', shirt: opts.shirt, pants: opts.pants, backpack: 0x1f2a44, skin: opts.gender === 'girl' ? 0xc68a5d : 0xb47a52, long: true });
+    this.person = makePerson({ gender: opts.gender, style: 'casual', shirt: opts.shirt, pants: opts.pants, backpack: opts.bag ? 0x1f2a44 : null, skin: opts.gender === 'girl' ? 0xc68a5d : 0xb47a52, long: true });
     scene.add(this.person.group);
     this.pos = new THREE.Vector3(); this.vy = 0; this.yaw = 0; this.speed = 0;
     this.vel = new THREE.Vector2();

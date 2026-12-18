@@ -58,7 +58,7 @@ Ask for these when the task that needs them comes up, or all together if the use
 
 - [ ] Google Maps links for **Omaxe Hills, Hills 1, Hills 2, Forespa**
 - [ ] Google Maps links for **Manav Rachna Charmwood, MDIS 19, MRIS 21C**. Also: is "Manav Rachna International School" at 28.49502, 77.28798 the Charmwood one?
-- [ ] **DPS:** 28.41993, 77.31197 or 28.39091, 77.34901?
+- [x] **DPS:** 28.41993, 77.31197 (confirmed by the user)
 - [ ] The exact **Sector 21C market** spot
 - [ ] Confirm **Ibiza** (28.48293, 77.28959), **Greenfield** (28.4618, 77.29383) and **Death Valley** (28.44943, 77.27419). The layout check-in covers this.
 - [ ] The **MVN parking, gate and reception layout picture** (for task 7.1)
@@ -68,13 +68,13 @@ Ask for these when the task that needs them comes up, or all together if the use
 
 ## Phase 0: groundwork (small, do these first)
 
-### [ ] 0.1 The player is a normal guy, and school stuff stays at school
+### [x] 0.1 The player is a normal guy, and school stuff stays at school
 - **Files:** `src/main.js` (`OUTFITS`, `settings`, the HUD and welcome message), `src/game/player.js` (line 10: the backpack is always on), `src/game/ui.js`.
 - **Do:**
   - Make the default outfit casual (for example "Sky shirt"), and add the backpack only with the "School uniform" outfit.
   - Show the timetable, period and class HUD, the bells, and the welcome line only when the player is inside the MVN site. Use `placeById('mvn').site` with `inPoly`.
   - Give other places a greeting from `place.json` (`"greeting": "..."`), or show none.
-  - Existing players keep their saved outfit; only the default changes.
+  - Old saves that still have the uniform from when it was the default (outfit 0, no `v`) move to the new default once; any later choice is kept.
 - **Done when:** a fresh start (clear `localStorage`) shows no bag; picking "School uniform" shows it; the HUD only appears at MVN; `node tools/test/place.mjs mvn` passes with no errors.
 
 ### [ ] 0.2 People outside schools are locals, not students
@@ -223,7 +223,7 @@ Each task: follow `.claude/skills/build-place/SKILL.md`, update `targets.json` (
 - [ ] **6.9 Hills 2** (Hub). Needs its location.
 - [ ] **6.10 Forespa** (Hub). Needs its location.
 - [ ] **6.11 Manav Rachna Charmwood** (Landmark). Needs its location. Students in that school's uniform outside the gate at 7:30–8:00 and 14:00–14:30.
-- [ ] **6.12 DPS** (Landmark). Needs to know which of the two candidates.
+- [ ] **6.12 DPS** (Landmark). Location confirmed: 28.41993, 77.31197.
 - [ ] **6.13 MDIS 19** (Landmark). Needs its location.
 - [ ] **6.14 MRIS 21C** (Landmark). Needs its location.
 - [ ] **6.15 Mathura Road, the rest:** Sarai → Badarpur Border, and the flyover → Neelam Chowk.

@@ -6,6 +6,7 @@ import { registerProtos } from './models/props.js';
 import { buildCampus, rooms, G, CY, GATE, ENTRANCE } from './map/mvn.js';
 import { buildSurroundings, ROAD } from './map/surroundings.js';
 import { updateTrees, Backdrop, glowMats } from './kit/index.js';
+import { inPoly } from './engine/geo.js';
 import { Places, PLACES, placeById } from './engine/places.js';
 import { Player } from './game/player.js';
 import { loadHumans } from './models/humans.js';
@@ -21,14 +22,17 @@ const Q = new URLSearchParams(location.search);
 const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 const step = async t => { $('loadStep').textContent = t; await frame(); };
 
-const settings = Object.assign({ quality: 'medium', sens: 1, vol: 0.7, invY: false, gender: 'boy', name: 'Aarav', outfit: 0 }, JSON.parse(localStorage.getItem('ncr-settings') || '{}'));
+const DEFAULT_OUTFIT = 4;   // Sky shirt: a normal guy, no bag. The school uniform (with a bag) is a choice.
+const settings = Object.assign({ quality: 'medium', sens: 1, vol: 0.7, invY: false, gender: 'boy', name: 'Aarav', outfit: DEFAULT_OUTFIT }, JSON.parse(localStorage.getItem('ncr-settings') || '{}'));
+// older saves have the uniform (0) because that used to be the default: move them to the new default once
+if (!settings.v) { if (settings.outfit === 0) settings.outfit = DEFAULT_OUTFIT; settings.v = 2; }
 const TOUCH = isTouch();
 if (TOUCH && !localStorage.getItem('ncr-settings')) settings.quality = 'low';   // phones start on the fastest setting
 if (Q.get('q')) settings.quality = Q.get('q');
 const save = () => localStorage.setItem('ncr-settings', JSON.stringify(settings));
 
 const OUTFITS = [
-  { name: 'School uniform', shirt: 0xf4f1ea, pants: 0x5a3626 },
+  { name: 'School uniform', shirt: 0xf4f1ea, pants: 0x5a3626, bag: true },
   { name: 'Black hoodie', shirt: 0x1f1f24, pants: 0x2a3a5a },
   { name: 'Red tee', shirt: 0xc0392b, pants: 0x2b2f3a },
   { name: 'Mustard kurta', shirt: 0xd4a017, pants: 0xf1ede4 },
@@ -166,12 +170,16 @@ function seg(id, fn, init) {
     for (const c of el.children) c.classList.remove('on'); b.classList.add('on'); fn(b.dataset.v); audio.click();
   });
 }
+// school life (timetable, bells, period HUD) only runs on MVN's own site
+const mvnSite = placeById('mvn')?.site;
+const inMvn = p => !!mvnSite && inPoly(mvnSite, p.x, p.z);
+
 async function start() {
   if (started || starting) return;
   starting = true;
   settings.name = $('nameIn').value.trim() || 'Aarav'; save();
   const o = OUTFITS[settings.outfit] || OUTFITS[0];
-  player = new Player(world, scene, camera, { gender: settings.gender, shirt: o.shirt, pants: o.pants });
+  player = new Player(world, scene, camera, { gender: settings.gender, shirt: o.shirt, pants: o.pants, bag: !!o.bag });
   player.sens = settings.sens; player.invY = settings.invY;
   player.onStep = run => audio.step(player.surface, run);
   life = new Life({ world, people, player, ui, audio, state, scene });
@@ -189,8 +197,10 @@ async function start() {
     touch.attach(player); document.body.classList.add('playing');
     document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
     setTimeout(() => { $('touchHelp').style.opacity = 0; }, 12000);
-    ui.say(null, `${settings.name}, welcome to MVN Aravali Hills. Left thumb se chalo, ✋ se baat karo.`, 6);
-  } else ui.say(null, `${settings.name}, welcome to MVN Aravali Hills. WASD se chalo, E se baat karo.`, 6);
+  }
+  // each place can have its own greeting in place.json ("{name}" is the player's name)
+  const hi = (home.greeting || '{name}, welcome to ' + home.name + '.').replace('{name}', settings.name);
+  ui.say(null, `${hi} ${touch ? 'Left thumb se chalo, ✋ se baat karo.' : 'WASD se chalo, E se baat karo.'}`, 6);
   lock();
 }
 // put the player somewhere (spawn, fast travel): stand on whatever floor is there
@@ -367,7 +377,7 @@ function loop() {
   if (state.hour >= 24) { state.hour -= 24; state.day++; state.bells.clear(); }
   for (const [h, msg] of BELLS) if (state.hour >= h && !state.bells.has(h)) {
     state.bells.add(h);
-    if (state.day % 7 < 6 && state.hour - h < 0.05) { const inCampus = player.pos.x > -110 && player.pos.x < 120 && Math.abs(player.pos.z) < 90; if (inCampus) audio.bell(); ui.say('🔔', msg, 5); }
+    if (state.day % 7 < 6 && state.hour - h < 0.05 && inMvn(player.pos)) { audio.bell(); ui.say('🔔', msg, 5); }
   }
   const schoolOn = state.day % 7 < 6 && state.hour > 7.4 && state.hour < 14.6;
   if (schoolOn !== people.schoolOn) people.setSchoolHours(schoolOn);
@@ -378,7 +388,7 @@ function loop() {
   const zn = world.zoneAt(player.pos.x, player.pos.y + 0.5, player.pos.z);
   player.surface = surfaceAt(zn, player.pos);
   people.update(dt, t, player);
-  life.update(dt, schoolOn);
+  life.update(dt, schoolOn && inMvn(player.pos));   // timetable, bunking and the period HUD are MVN's
   traffic.update(dt, player);
   const k = updateSky(state.hour);
   animateWorld(dt, k);

@@ -6,6 +6,7 @@ export default {
    "name": "MVN Aravali Hills",
    "sub": "Modern Vidya Niketan · Sector 43",
    "kind": "school",
+   "greeting": "{name}, welcome to MVN Aravali Hills.",
    "at": [
     28.44777,
     77.28232
