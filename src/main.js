@@ -12,6 +12,7 @@ import { People, LINES } from './game/npcs.js';
 import { Traffic } from './game/traffic.js';
 import { Audio } from './game/audio.js';
 import { UI } from './game/ui.js';
+import { TouchControls, isTouch } from './game/touch.js';
 
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -19,6 +20,8 @@ const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0
 const step = async t => { $('loadStep').textContent = t; await frame(); };
 
 const settings = Object.assign({ quality: 'medium', sens: 1, vol: 0.7, invY: false, gender: 'boy', name: 'Aarav', outfit: 0 }, JSON.parse(localStorage.getItem('ncr-settings') || '{}'));
+const TOUCH = isTouch();
+if (TOUCH && !localStorage.getItem('ncr-settings')) settings.quality = 'low';   // phones start on the fastest setting
 if (Q.get('q')) settings.quality = Q.get('q');
 const save = () => localStorage.setItem('ncr-settings', JSON.stringify(settings));
 
@@ -41,7 +44,7 @@ setAniso(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.08, 1400);
 function resize() {
-  const pr = { high: Math.min(devicePixelRatio, 1.75), medium: Math.min(devicePixelRatio, 1.25), low: 0.85 }[settings.quality] || 1;
+  const pr = { high: Math.min(devicePixelRatio, 1.75), medium: Math.min(devicePixelRatio, 1.25), low: TOUCH ? 1 : 0.85 }[settings.quality] || 1;
   renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 }
@@ -168,11 +171,16 @@ function start() {
   for (const [h] of BELLS) if (h < state.hour) state.bells.add(h);
   $('title').hidden = true; $('hud').hidden = false;
   started = true; audio.start(); audio.setVolume(settings.vol);
-  ui.say(null, `${settings.name}, welcome to MVN Aravali Hills. WASD se chalo, E se baat karo.`, 6);
+  if (touch) {
+    touch.attach(player); document.body.classList.add('playing');
+    document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+    setTimeout(() => { $('touchHelp').style.opacity = 0; }, 12000);
+    ui.say(null, `${settings.name}, welcome to MVN Aravali Hills. Left thumb se chalo, ✋ se baat karo.`, 6);
+  } else ui.say(null, `${settings.name}, welcome to MVN Aravali Hills. WASD se chalo, E se baat karo.`, 6);
   lock();
 }
-function lock() { if (!Q.has('auto')) canvas.requestPointerLock?.(); }
-function setPaused(p) { paused = p; $('pause').hidden = !p; if (p && life) $('stats').innerHTML = life.statsHTML(); if (p) audio.ctx?.suspend(); else audio.start(); }
+function lock() { if (!Q.has('auto') && !TOUCH) canvas.requestPointerLock?.(); }
+function setPaused(p) { paused = p; document.body.classList.toggle('paused', p); if (p) touch?.release(); $('pause').hidden = !p; if (p && life) $('stats').innerHTML = life.statsHTML(); if (p) audio.ctx?.suspend(); else audio.start(); }
 document.addEventListener('pointerlockchange', () => {
   if (!started) return;
   if (document.pointerLockElement !== canvas && !ui.noteOpen && !ui.bigOpen) setPaused(true);
@@ -180,7 +188,7 @@ document.addEventListener('pointerlockchange', () => {
 canvas.addEventListener('click', () => { if (started && !paused) lock(); });
 // mouse look: pointer lock, or drag when the pointer is free
 let drag = null;
-canvas.addEventListener('mousedown', e => { if (document.pointerLockElement === canvas && e.button === 0 && started && !paused) { life.punch(); return; } drag = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('mousedown', e => { if (TOUCH && e.sourceCapabilities?.firesTouchEvents) return; if (document.pointerLockElement === canvas && e.button === 0 && started && !paused) { life.punch(); return; } drag = { x: e.clientX, y: e.clientY }; });
 addEventListener('mouseup', () => drag = null);
 addEventListener('mousemove', e => {
   if (!player || paused) return;
@@ -195,19 +203,28 @@ addEventListener('keydown', e => {
   const k = KEYMAP[e.code];
   if (k) { player.keys[k] = true; if (e.code === 'Space') e.preventDefault(); }
   if (e.repeat) return;
-  if (e.code === 'KeyE') { if (ui.noteOpen) { ui.closeNote(); lock(); } else interact(); }
-  if (e.code === 'KeyF') life.punch();
-  if (e.code === 'KeyR' && focus?.npc) life.askOut(focus.npc);
-  if (e.code === 'KeyG') life.dance();
-  if (e.code === 'KeyH') life.wave();
-  if (e.code === 'KeyT') life.skipToBell();
-  if (e.code === 'KeyV') { player.fp = !player.fp; document.body.classList.toggle('fp', player.fp); }
-  if (e.code === 'KeyM') { if (ui.bigOpen) { ui.closeBig(); lock(); } else { ui.openBig(player.pos.x, player.pos.z, player.yaw); } }
-  if (e.code === 'KeyP' || (e.code === 'Escape' && !document.pointerLockElement)) {
+  const a = { KeyE: 'use', KeyF: 'punch', KeyR: 'ask', KeyG: 'dance', KeyH: 'wave', KeyT: 'skip', KeyV: 'view', KeyM: 'map' }[e.code];
+  if (a) ACT[a]();
+  if (e.code === 'KeyP' || (e.code === 'Escape' && !document.pointerLockElement)) ACT.menu();
+});
+// every action, used by the keyboard and by the touch buttons
+const ACT = {
+  use() { if (paused) return; if (ui.noteOpen) { ui.closeNote(); lock(); } else interact(); },
+  punch() { if (!paused && !ui.noteOpen) life.punch(); },
+  ask() { if (!paused && focus?.npc) life.askOut(focus.npc); },
+  dance() { if (!paused) life.dance(); },
+  wave() { if (!paused) life.wave(); },
+  skip() { if (!paused) life.skipToBell(); },
+  view() { player.fp = !player.fp; document.body.classList.toggle('fp', player.fp); },
+  map() { if (ui.bigOpen) { ui.closeBig(); lock(); } else if (!paused) { ui.openBig(player.pos.x, player.pos.z, player.yaw); touch?.release(); } },
+  menu() {
     if (ui.noteOpen) { ui.closeNote(); return; } if (ui.bigOpen) { ui.closeBig(); return; }
     setPaused(!paused); if (!paused) lock();
-  }
-});
+  },
+};
+const touch = TOUCH ? new TouchControls(canvas, ACT) : null;
+// a phone call or switching apps pauses the game
+document.addEventListener('visibilitychange', () => { if (document.hidden && started && !paused) setPaused(true); });
 addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k && player) player.keys[k] = false; });
 addEventListener('blur', () => { if (player) player.keys = {}; });
 
@@ -348,6 +365,10 @@ function loop() {
   ui.prompt(player.sitting ? 'Stand up' : focus ? (focus.npc ? `Talk to ${focus.npc.name}` : (typeof focus.item.label === 'function' ? focus.item.label() : focus.item.label)) : null);
   const more = player.sitting ? (life.slot && life.presentIn(life.slot) && life.slot.subject !== 'Recess' ? '<kbd>T</kbd> Skip to the bell' : '') : life.extraFor(focus);
   if (ui.moreHTML !== more) { ui.moreHTML = more; $('promptMore').innerHTML = more; }
+  if (touch) {
+    const n = focus?.npc, txt = ui.lastPrompt;
+    touch.update({ use: txt ? txt.split(' ')[0] : '', ask: n?.first && !n.ko ? (life.date === n ? 'Say bye' : 'Ask out') : '', skip: more.includes('Skip') });
+  }
   const dots = [];
   for (const n of people.list) if (n.p.group.visible && n.always && Math.abs(n.x - player.pos.x) < 120 && Math.abs(n.z - player.pos.z) < 120) dots.push({ x: n.x, z: n.z, c: '#4fc3f7' });
   ui.minimap(player.pos.x, player.pos.z, player.yaw, player.camYaw, dots);

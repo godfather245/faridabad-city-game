@@ -59,7 +59,7 @@ export class UI {
     $('prompt').hidden = !text; if (text) $('promptText').textContent = text;
   }
   say(who, text, dur = 4.5) {
-    const el = document.createElement('div'); el.className = 'sub';
+    const el = document.createElement('div'); el.className = 'line';
     if (who) { const b = document.createElement('b'); b.textContent = who + ': '; el.appendChild(b); }
     el.appendChild(document.createTextNode(text));
     this.subs.appendChild(el);

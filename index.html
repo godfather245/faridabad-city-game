@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1a1620">
 <title>NCR Simulator · Faridabad</title>
 <meta name="description" content="NCR Simulator: an open-world, third-person browser game set in Faridabad. Start at the MVN Aravali Hills school, walk the corridors, enter classrooms, labs, the canteen and the courtyard, and explore the road outside.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -28,7 +31,30 @@
   <div id="cross"></div>
 </div>
 
-<div id="bigmap" hidden><canvas id="bigmapCanvas"></canvas><p>Map · press <kbd>M</kbd> to close</p></div>
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <div id="tTop">
+    <button data-a="map" aria-label="Map">🗺️</button>
+    <button data-a="view" aria-label="Switch camera">🎥</button>
+    <button data-a="menu" aria-label="Menu">☰</button>
+  </div>
+  <div id="tEmote">
+    <button data-a="dance"><b>💃</b><span>Dance</span></button>
+    <button data-a="wave"><b>👋</b><span>Wave</span></button>
+  </div>
+  <div id="tPad">
+    <button data-a="ask" hidden class="pill"><b>💌</b><span>Ask out</span></button>
+    <button data-a="skip" hidden class="pill"><b>⏩</b><span>Skip to bell</span></button>
+    <button data-a="use" class="use"><b>✋</b><span>Use</span></button>
+    <button data-a="punch" class="punch"><b>👊</b><span>Punch</span></button>
+    <button data-a="jump" class="jump"><b>⤒</b><span>Jump</span></button>
+    <button data-a="run" class="run"><b>🏃</b><span>Run</span></button>
+  </div>
+  <div id="touchHelp">Left thumb: move (push past the ring to sprint) · Swipe right side: look · Tap the bubble or ✋ to talk, sit, open</div>
+</div>
+<div id="rotate" hidden><div><b>📱↻</b>Turn your phone sideways</div></div>
+
+<div id="bigmap" hidden><canvas id="bigmapCanvas"></canvas><p>Map · press <kbd>M</kbd> or tap to close</p></div>
 
 <div id="note" hidden><div class="paper"><h3 id="noteTitle"></h3><div id="noteBody"></div><button id="noteClose">Close</button></div></div>
 
@@ -61,7 +87,7 @@
       </div>
     </div>
     <button id="play" class="cta" disabled>Loading the school…</button>
-    <p class="fine">Unofficial fan project. Not affiliated with Modern Vidya Niketan. The layout is built from photos and memory, so it isn't exact. All people, shops and brands in the game are fictional. Best on a laptop with a mouse.</p>
+    <p class="fine">Unofficial fan project. Not affiliated with Modern Vidya Niketan. The layout is built from photos and memory, so it isn't exact. All people, shops and brands in the game are fictional. Plays on a laptop (keyboard and mouse) or a phone (touch, held sideways).</p>
   </div>
 </section>
 
@@ -71,7 +97,7 @@
     <button id="resume" class="cta">Resume</button>
     <div class="row"><label for="qual">Graphics</label>
       <select id="qual"><option value="high">High (shadows)</option><option value="medium" selected>Medium</option><option value="low">Low (fastest)</option></select></div>
-    <div class="row"><label for="sens">Mouse speed</label><input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="1"></div>
+    <div class="row"><label for="sens">Look speed</label><input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="1"></div>
     <div class="row"><label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05" value="0.7"></div>
     <div class="row"><label>Time of day</label>
       <div class="seg" id="timeSeg">
@@ -80,6 +106,7 @@
     <div class="row"><label for="invY">Invert mouse Y</label><input id="invY" type="checkbox"></div>
     <details><summary>Controls</summary>
       <p><kbd>W A S D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · <kbd>E</kbd> talk, sit, open doors, read notices · <kbd>F</kbd> or left click punch · <kbd>R</kbd> ask someone out · <kbd>G</kbd> dance · <kbd>H</kbd> wave · <kbd>T</kbd> skip to the bell when seated in your class · <kbd>V</kbd> first or third person · <kbd>M</kbd> map · <kbd>Esc</kbd> this menu</p>
+      <p class="touchOnly">On a phone: drag on the left to move (push past the ring to sprint, or tap 🏃), swipe on the right to look, and use the buttons for the rest. ✋ does what <kbd>E</kbd> does.</p>
       <p>Your class is XI-B on the 1st floor. Sit in it during a period to attend. Teachers, the VP and the guard act like cops: if they see you fight or bunk you get stars 🚨 and they come after you. Run and stay out of sight until the stars fade, or get sent to the Principal.</p>
     </details>
     <details open><summary>Your day</summary><div id="stats"></div></details>

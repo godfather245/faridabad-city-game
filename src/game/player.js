@@ -46,17 +46,21 @@ export class Player {
     this.lockT = Math.max(0, this.lockT - dt); this.shake = Math.max(0, this.shake - dt);
     // knocked out: no control until you wake up
     if (this.frozenT > 0) { this.frozenT -= dt; this.vel.set(0, 0); this.speed = 0; this.person.animate(dt, 0); this.place(); this.updateCamera(dt); return; }
-    const k = this.keys;
-    if ((k.w || k.a || k.s || k.d || k.space) && this.emote) this.emote = null;
+    const k = this.keys, st = this.stick;
+    const wants = k.w || k.a || k.s || k.d || k.space || (st && st.m > 0.35);
+    if (wants && this.emote) this.emote = null;
     if (this.sitting) {
-      if (k.w || k.a || k.s || k.d || k.space) this.stand();
+      if (wants) this.stand();
       else { this.person.pose = 'sit'; this.person.animate(dt, 0); this.place(); this.updateCamera(dt); return; }
     }
     // input relative to camera
     let ix = (k.d ? 1 : 0) - (k.a ? 1 : 0), iz = (k.w ? 1 : 0) - (k.s ? 1 : 0);
-    const len = Math.hypot(ix, iz); if (len) { ix /= len; iz /= len; }
+    let len = Math.hypot(ix, iz); if (len) { ix /= len; iz /= len; }
+    let mag = len ? 1 : 0;
+    // touch joystick: analog, so a light push walks slowly
+    if (!len && st && st.m > 0) { len = st.m; ix = st.x / st.m; iz = st.y / st.m; mag = Math.min(1, 0.35 + st.m * 0.75); }
     const run = k.shift && !this.swimming;
-    const target = (this.swimming ? 1.6 : run ? 5.6 : 2.7) * (len ? 1 : 0) * (this.lockT > 0 ? 0.25 : 1);
+    const target = (this.swimming ? 1.6 : run ? 5.6 : 2.7) * (run ? (mag ? 1 : 0) : mag) * (this.lockT > 0 ? 0.25 : 1);
     const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw);   // camera forward on ground
     const rx = -fz, rz = fx;
     const dx = fx * iz + rx * ix, dz = fz * iz + rz * ix;

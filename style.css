@@ -19,6 +19,7 @@ kbd{display:inline-block;min-width:1.6em;padding:0 .35em;border-radius:5px;backg
 #subs .line{background:var(--card);padding:8px 14px;border-radius:12px;font-size:17px;max-width:100%;text-align:center;transition:opacity .4s}
 #subs .line b{color:var(--acc);margin-right:6px}
 #subs .line.amb{font-size:14px;opacity:.85}
+#subs .line.out{opacity:0}
 #minimap{position:fixed;right:16px;bottom:16px;width:200px;height:200px;border-radius:50%;border:3px solid rgba(255,255,255,.8);box-shadow:0 4px 18px rgba(0,0,0,.35)}
 #hint{position:fixed;left:16px;bottom:16px;font-size:13px;background:var(--card);padding:8px 12px;border-radius:12px;max-width:min(560px,60vw);transition:opacity 1s}
 #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.75);display:none}
@@ -87,3 +88,64 @@ summary{cursor:pointer;font-weight:600}
 #stats{display:grid;grid-template-columns:1fr auto;gap:4px 16px;font-size:14px;margin-top:8px}
 #stats b{text-align:right}
 body.hurt #view{filter:saturate(.6) contrast(1.1)}
+
+/* ---------------- touch (phones and tablets) */
+.touchOnly{display:none}
+body.touch .touchOnly{display:block}
+body.touch{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body.touch #view{touch-action:none}
+body.touch #hint,body.touch #promptMore,body.touch #prompt kbd{display:none!important}
+body.touch #prompt{pointer-events:auto;top:auto;bottom:calc(150px + env(safe-area-inset-bottom));cursor:pointer;border:1px solid rgba(255,179,71,.6)}
+body.touch #prompt::before{content:"✋"}
+body.touch #place{left:calc(12px + env(safe-area-inset-left));top:10px}
+body.touch #placeName{font-size:17px}
+body.touch #placeSub{font-size:12px}
+body.touch #clock{right:calc(12px + env(safe-area-inset-right));top:10px}
+body.touch #clockTime{font-size:17px}
+body.touch #clockDay{font-size:12px}
+body.touch #minimap{left:calc(12px + env(safe-area-inset-left));right:auto;top:64px;bottom:auto;width:96px;height:96px;border-width:2px}
+body.touch #subs{bottom:auto;top:calc(24% + 30px);width:min(560px,56vw)}
+body.touch #subs .line{font-size:14px;padding:6px 12px}
+body.touch #banner{font-size:30px;top:20%}
+body.touch #banner small{font-size:14px}
+#touch{position:fixed;inset:0;pointer-events:none;z-index:2}
+#touch button{pointer-events:auto;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;border-radius:50%;background:rgba(18,16,24,.5);border:2px solid rgba(255,255,255,.35);backdrop-filter:blur(4px);color:#fff;line-height:1}
+#touch button[hidden]{display:none!important}
+#touch button b{font-size:24px;font-weight:600}
+#touch button span{font-size:10px;font-weight:600;margin-top:2px;opacity:.9}
+#touch button.down{transform:scale(.92);background:rgba(255,179,71,.55)}
+#stick{position:fixed;left:0;top:0;width:116px;height:116px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(18,16,24,.25);opacity:0;transition:opacity .15s}
+#stick.on{opacity:1}
+#stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 2px 10px rgba(0,0,0,.3)}
+#tTop{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:10px}
+#tTop button{width:44px;height:44px}
+#tTop button,#tEmote button{font-size:20px}
+#tEmote{position:fixed;right:calc(14px + env(safe-area-inset-right));top:96px;display:flex;flex-direction:column;gap:10px}
+#tEmote button{width:50px;height:50px}
+#tEmote button b{font-size:20px}
+#tPad{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:236px;height:214px}
+#tPad>button{position:absolute}
+#tPad .use{right:0;bottom:84px;width:72px;height:72px}
+#tPad .use.live{background:rgba(255,179,71,.85);border-color:#ffb347;color:#1a1205}
+#tPad .punch{right:84px;bottom:6px;width:76px;height:76px;background:rgba(190,40,40,.55)}
+#tPad .jump{right:0;bottom:0;width:66px;height:66px}
+#tPad .run{right:170px;bottom:0;width:58px;height:58px}
+#tPad .run.on{background:rgba(79,195,247,.7);border-color:#4fc3f7}
+#tPad .pill{right:82px;bottom:96px;flex-direction:row;gap:6px;border-radius:24px;height:44px;padding:0 14px;width:auto;white-space:nowrap}
+#tPad .pill b{font-size:18px}
+#tPad .pill span{font-size:13px;margin:0}
+#tPad .pill+.pill{bottom:148px}
+#tPad [data-a=skip]{background:rgba(46,125,50,.7)}
+#tPad [data-a=ask]{background:rgba(233,138,149,.7)}
+#touchHelp{position:fixed;left:50%;top:calc(60px + env(safe-area-inset-top));transform:translateX(-50%);width:min(480px,52vw);font-size:12px;text-align:center;background:var(--card);padding:6px 10px;border-radius:10px;transition:opacity 1s}
+#rotate{position:fixed;inset:0;z-index:20;display:none;place-items:center;background:#1a1620;text-align:center;font-weight:600}
+#rotate b{display:block;font-size:54px;margin-bottom:8px}
+@media (orientation:portrait){body.touch.playing #rotate{display:grid!important}}
+@media (max-height:500px){
+  .panel{padding:16px 18px;max-height:96vh}
+  h1{font-size:32px} h2{font-size:24px;margin-bottom:8px}
+  .lede{display:none} .row{margin:6px 0} .fine{font-size:11px;margin-top:8px} .sub{font-size:13px}
+  #title{place-items:center}
+  .cta{min-height:42px}
+}
+body.paused #touch{display:none}

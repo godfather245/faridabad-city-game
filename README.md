@@ -19,7 +19,9 @@ An open-world, third-person browser game set in Faridabad. It starts with the MV
 - Day and night cycle, school bells, procedural sound, minimap and full map
 
 ## Controls
-`WASD` move · `Shift` run · `Space` jump · `E` talk, sit, open, read · `F` or left click punch · `R` ask out · `G` dance · `H` wave · `T` skip to the bell (seated in class) · `V` first or third person · `M` map · `Esc` menu · mouse wheel zoom
+`WASD` move · `Shift` run · `Space` jump · `E` talk, sit, open, read · `F` or left click punch · `R` ask out · `G` dance · `H` wave · `T` skip to the bell (seated in class) · `V` first or third person · `M` map · `Esc` menu · mouse wheel zoom (laptop)
+
+On a phone or tablet (hold it sideways): drag on the left half to walk (push past the ring, or tap 🏃, to sprint), swipe on the right half to look, and use the on-screen buttons for talk/use ✋, punch, jump, ask out, dance, wave, skip to the bell, camera, map and menu. Phones start on Low graphics.
 
 ## Run locally
 Serve the folder with any static server, for example `python3 -m http.server`, then open http://localhost:8000. Debug options in the URL: `?at=x,y,z,yaw` to start at a spot, `?t=21` for the hour, `?q=low|medium|high` for graphics.
