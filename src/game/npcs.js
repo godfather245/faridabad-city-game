@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makePerson, randomStudent, randomAdult, SKIN, HAIR } from '../models/people.js';
-import { rooms, CY, yF, G, NF } from '../map/school.js';
+import { rooms, CY, yF, G, NF, GATE, ENTRANCE } from '../map/mvn.js';
+import { ROAD } from '../map/surroundings.js';
 import { rnd, rr, pick } from '../engine/look.js';
 
 export const LINES = {
@@ -62,7 +63,7 @@ export class People {
     for (let n = 0; n < NF; n++) for (let i = 0; i < 2; i++) this.add(randomAdult('teacher'), { mode: 'loop', y: yF(n), loopT: rnd(), dir: rnd() < 0.5 ? 1 : -1, speed: 1.0, lines: LINES.teacher, name: 'Teacher', school: true, lane: 0 });
     // chatting groups in corridors
     for (let i = 0; i < 10; i++) {
-      const n = Math.floor(rnd() * NF), t = rnd(), c = loopPoint(t, 0.6), y = yF(n);
+      const n = Math.floor(rnd() * NF), t = rnd(), c = loopPoint(t, 1.8), y = yF(n);
       for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2; const s = this.add(randomStudent({}), { x: c.x + Math.cos(a) * 0.7, z: c.z + Math.sin(a) * 0.7, y, yaw: Math.atan2(-Math.cos(a), -Math.sin(a)), mode: 'chat', school: true }); s.p.pose = 'talk'; }
     }
     // courtyard: badminton pairs and wanderers
@@ -73,10 +74,14 @@ export class People {
       const sh = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.09, 8), new THREE.MeshLambertMaterial({ color: 0xffffff })); this.scene.add(sh);
       this.shuttles.push({ a, b, sh, t: rnd(), c });
     }
-    for (let i = 0; i < 14; i++) this.add(randomStudent({ bag: rnd() < 0.3 }), { mode: 'wander', area: { x0: CY.x0 + 2, x1: CY.x1 - 2, z0: CY.z0 + 6, z1: CY.z1 - 2, y: G }, x: rr(CY.x0 + 3, CY.x1 - 3), z: rr(CY.z0 + 7, CY.z1 - 3), speed: rr(0.9, 1.4), school: true });
+    for (let i = 0; i < 12; i++) this.add(randomStudent({ bag: rnd() < 0.3 }), { mode: 'wander', area: { x0: CY.x0 + 1, x1: CY.x1 - 1, z0: CY.z0 + 1, z1: CY.z1 - 5.5, y: G }, x: rr(CY.x0 + 2, CY.x1 - 2), z: rr(CY.z0 + 2, CY.z1 - 6), speed: rr(0.9, 1.4), school: true });
     // front: students arriving through the gate, parents and the guard
-    for (let i = 0; i < 16; i++) this.add(randomStudent({ bag: true }), { mode: 'wander', area: { x0: -4, x1: 4, z0: 52, z1: 100, y: 0.02 }, x: rr(-4, 4), z: rr(54, 100), speed: rr(1, 1.5), school: true });
-    for (let i = 0; i < 8; i++) this.add(randomStudent({ bag: true }), { mode: 'wander', area: { x0: -20, x1: 20, z0: 44, z1: 51, y: 0.45 }, x: rr(-18, 18), z: rr(45, 50), speed: rr(0.8, 1.2), school: true });
+    const av = { x0: GATE.x + 3, x1: -66, z0: ENTRANCE.z - 2.6, z1: ENTRANCE.z + 2.6, y: 0.03 };
+    for (let i = 0; i < 12; i++) this.add(randomStudent({ bag: true }), { mode: 'wander', area: av, x: rr(av.x0, av.x1), z: rr(av.z0, av.z1), speed: rr(1, 1.5), school: true });
+    const fy = { x0: -52, x1: -36, z0: 0, z1: 7, y: G };
+    for (let i = 0; i < 6; i++) this.add(randomStudent({ bag: true }), { mode: 'wander', area: fy, x: rr(fy.x0, fy.x1), z: rr(fy.z0, fy.z1), speed: rr(0.8, 1.2), school: true });
+    const hl = { x0: -32, x1: -15, z0: -4, z1: 12, y: G };
+    for (let i = 0; i < 8; i++) this.add(randomStudent({ bag: rnd() < 0.5 }), { mode: 'wander', area: hl, x: rr(hl.x0, hl.x1), z: rr(hl.z0, hl.z1), speed: rr(0.8, 1.3), school: true });
     const guard = this.add(randomAdult('guard'), { x: w.guardSpot.x, y: 0.02, z: w.guardSpot.z, yaw: w.guardSpot.yaw, mode: 'idle', lines: LINES.guard, name: 'Guard bhaiya', key: 'guard', always: true });
     this.add(randomAdult('staff'), { x: w.recSpot.x, y: G, z: w.recSpot.z, yaw: w.recSpot.yaw, mode: 'idle', lines: LINES.reception, name: 'Receptionist', key: 'reception', always: true });
     this.add(makePersonPrincipal(), { x: w.principalSpot.x, y: G, z: w.principalSpot.z, yaw: w.principalSpot.yaw, mode: 'sitStill', lines: LINES.principal, name: 'Principal ma\'am', key: 'principal', always: true });
@@ -96,23 +101,24 @@ export class People {
     this.hoopGames = [];
     for (const [i, h] of w.hoops.entries()) if (i % 2 === 0) {
       const bb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12, 1), new THREE.MeshLambertMaterial({ color: 0xd9661f })); this.scene.add(bb);
-      const pl = []; for (let k = 0; k < 3; k++) pl.push(this.add(randomStudent({ gender: 'boy' }), { mode: 'bball', x: h.x + rr(-4, 4), z: h.z + rr(3, 7), y: 0.05, lines: LINES.sports, school: true, speed: 2.5 }));
+      const pl = []; for (let k = 0; k < 3; k++) pl.push(this.add(randomStudent({ gender: 'boy' }), { mode: 'bball', x: h.x + rr(-4, 4), z: h.z + h.dirZ * rr(3, 7), y: 0.05, lines: LINES.sports, school: true, speed: 2.5 }));
       this.hoopGames.push({ hoop: h, ball: bb, pl, t: 0, holder: 0, phase: 'dribble' });
     }
     // volleyball and assembly-ground wanderers
     if (w.vball) for (let i = 0; i < 6; i++) this.add(randomStudent({}), { mode: 'play', x: rr(w.vball.x0 + 2, w.vball.x1 - 2), z: i % 2 ? rr(-108, -102) : rr(-98, -92), y: 0.03, yaw: i % 2 ? 0 : Math.PI, lines: LINES.sports, school: true });
-    for (let i = 0; i < 10; i++) this.add(randomStudent({}), { mode: 'wander', area: { ...w.assembly, y: 0.02 }, x: rr(-15, 15), z: rr(-45, 4), speed: rr(0.9, 1.3), school: true });
+    const A = w.assembly; for (let i = 0; i < 10; i++) this.add(randomStudent({}), { mode: 'wander', area: { ...A, y: 0.03 }, x: rr(A.x0, A.x1), z: rr(A.z0, A.z1), speed: rr(0.9, 1.3), school: true });
     // swimmers and coach
     const P = w.pool;
     for (let i = 0; i < 5; i++) { const z = P.z0 + (P.z1 - P.z0) * (i + 0.5) / 6; this.add(makePerson({ gender: rnd() < .5 ? 'girl' : 'boy', style: 'swim', shirt: 0x1d2a5a, pants: 0x1d2a5a, cap: pick([0xe53935, 0x1e88e5, 0xfdd835, 0x43a047]) }), { mode: 'swim', x: rr(P.x0 + 2, P.x1 - 2), z, y: P.y - 0.2, dir: rnd() < .5 ? 1 : -1, speed: rr(0.9, 1.4), lines: ['Glug... paani thanda hai!', 'Race karega? Ek lap?'], name: 'Swimmer', school: true }); }
     this.add(randomAdult('staff'), { x: P.x1 + 1.5, y: 0.3, z: (P.z0 + P.z1) / 2, yaw: -Math.PI / 2, mode: 'idle', lines: LINES.coach, name: 'Swimming coach', always: true });
     // junior kids at the play area
-    for (let i = 0; i < 10; i++) this.add(randomStudent({ scale: 0.7 }), { mode: 'wander', area: { x0: -78, x1: -42, z0: -83, z1: -71, y: 0.06 }, x: rr(-76, -44), z: rr(-82, -72), speed: rr(1.4, 2.6), lines: ['Didi/Bhaiya, jhoola do na!', 'Mera number hai abhi!'], name: 'Junior kid', school: true });
-    // outside: chai stall, auto drivers, people on the footpath
-    this.add(randomAdult('staff'), { x: -18.2, y: 0.3, z: 133.9, yaw: Math.PI, mode: 'idle', lines: ['Ek cutting chai? Garam hai bilkul.', 'Bun maska bhi hai, ₹20.', 'School ke bachche roz aate hain yahan.'], name: 'Chai wala', always: true });
-    for (let i = 0; i < 3; i++) this.add(randomAdult('local'), { x: 26 + i * 4, y: 0.15, z: 130.4, yaw: Math.PI, mode: 'idle', lines: LINES.auto, name: 'Auto driver', always: true });
-    for (let i = 0; i < 14; i++) { const side = i % 2; this.add(randomAdult('local'), { mode: 'wander', area: { x0: -150, x1: 150, z0: side ? 129 : 105, z1: side ? 131.5 : 107.6, y: 0.15 }, x: rr(-140, 140), z: side ? 130 : 106, speed: rr(0.9, 1.3), lines: LINES.local, name: 'Local', always: true }); }
-    for (let i = 0; i < 6; i++) this.add(randomStudent({ bag: true }), { mode: 'wander', area: { x0: -20, x1: 20, z0: 105, z1: 107.6, y: 0.15 }, x: rr(-18, 18), z: 106, speed: rr(1, 1.4), school: true });
+    const J = w.playArea; for (let i = 0; i < 10; i++) this.add(randomStudent({ scale: 0.7 }), { mode: 'wander', area: { ...J, y: 0.06 }, x: rr(J.x0, J.x1), z: rr(J.z0, J.z1), speed: rr(1.4, 2.6), lines: ['Didi/Bhaiya, jhoola do na!', 'Mera number hai abhi!'], name: 'Junior kid', school: true });
+    // outside: chai wala, auto drivers waiting at the gate, people walking along Surajkund Road
+    const cs = w.chaiSpot; if (cs) this.add(randomAdult('staff'), { x: cs.x, y: 0.1, z: cs.z, yaw: Math.atan2(-cs.x + GATE.x, -cs.z + GATE.z), mode: 'idle', lines: ['Ek cutting chai? Garam hai bilkul.', 'Bun maska bhi hai, ₹20.', 'MVN ke bachche roz aate hain yahan.'], name: 'Chai wala', always: true });
+    for (const a of (w.autoStand || [])) { const o = ROAD.at(ROAD.project(a.x, a.z).s); this.add(randomAdult('local'), { x: a.x + o.lx * 1.8, y: 0.1, z: a.z + o.lz * 1.8, yaw: Math.atan2(-o.lx, -o.lz), mode: 'idle', lines: LINES.auto, name: 'Auto driver', always: true }); }
+    for (let i = 0; i < 16; i++) this.add(i % 3 ? randomAdult('local') : randomStudent({ bag: true }), { mode: 'roadwalk', s: ROAD.gateS + rr(-160, 160), d: (i % 2 ? 1 : -1) * (ROAD.half + 1.5 + rr(-0.5, 0.5)), dir: rnd() < 0.5 ? 1 : -1, speed: rr(0.9, 1.4), y: 0.1, lines: i % 3 ? LINES.local : LINES.student, name: i % 3 ? 'Local' : 'Student', always: true });
+    const gt = { x0: GATE.x + 2, x1: GATE.x + 10, z0: GATE.z - 4, z1: GATE.z + 4, y: 0.03 };
+    for (let i = 0; i < 4; i++) this.add(randomStudent({ bag: true }), { mode: 'wander', area: gt, x: rr(gt.x0, gt.x1), z: rr(gt.z0, gt.z1), speed: rr(1, 1.4), school: true });
   }
   buildSeated() {
     // classes in session: instanced seated students (torso, head, hair, legs)
@@ -128,23 +134,29 @@ export class People {
     const head = new THREE.SphereGeometry(0.14, 8, 6).scale(0.95, 1.08, 1).translate(0, 1.32, -0.02);
     const hair = new THREE.SphereGeometry(0.15, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.36, -0.03);
     const legs = mergeGeometries([B(0.15, 0.15, 0.5, -0.1, 0.5, 0.2), B(0.15, 0.15, 0.5, 0.1, 0.5, 0.2), B(0.15, 0.45, 0.15, -0.1, 0.25, 0.45), B(0.15, 0.45, 0.15, 0.1, 0.25, 0.45)]);
-    const mk = (geo, color) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), seats.length); m.castShadow = true; m.userData.color = color; return m; };
-    const parts = [mk(torso), mk(head), mk(hair), mk(legs)];
-    seats.forEach((d, i) => {
-      _m.compose(_p.set(d.x, d.y + (d.stool ? 0.2 : d.chair ? 0.02 : 0), d.z), _q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), d.yaw), _s);
-      for (const pm of parts) pm.setMatrixAt(i, _m);
-      parts[0].setColorAt(i, new THREE.Color(pick([0xf4f1ea, 0xeadcc8, 0xf4f1ea, 0x5a2a1f])));
-      parts[1].setColorAt(i, new THREE.Color(pick(SKIN)));
-      parts[2].setColorAt(i, new THREE.Color(pick(HAIR)));
-      parts[3].setColorAt(i, new THREE.Color(0x5a3626));
-    });
-    for (const pm of parts) { pm.computeBoundingSphere(); this.scene.add(pm); }
-    this.seatedParts = parts;
+    // one set of instanced parts per 32 m cell and storey, so far-away classes are skipped
+    const groups = new Map();
+    for (const d of seats) { const k = Math.floor(d.x / 32) + ',' + Math.floor(d.z / 32) + ',' + Math.floor((d.y + 0.5) / 4); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
+    this.seatedParts = [];
+    const col = new THREE.Color();
+    for (const [k, list] of groups) {
+      const [gx, gz, gy] = k.split(',').map(Number);
+      const parts = [torso, head, hair, legs].map(g => { const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: 0xffffff }), list.length); m.castShadow = false; return m; });
+      list.forEach((d, i) => {
+        _m.compose(_p.set(d.x, d.y + (d.stool ? 0.2 : d.chair ? 0.02 : 0), d.z), _q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), d.yaw), _s);
+        for (const pm of parts) pm.setMatrixAt(i, _m);
+        parts[0].setColorAt(i, col.set(pick([0xf4f1ea, 0xeadcc8, 0xf4f1ea, 0x5a2a1f])));
+        parts[1].setColorAt(i, col.set(pick(SKIN)));
+        parts[2].setColorAt(i, col.set(pick(HAIR)));
+        parts[3].setColorAt(i, col.set(0x5a3626));
+      });
+      for (const pm of parts) { pm.computeBoundingSphere(); this.scene.add(pm); const l = { o: pm, x: (gx + 0.5) * 32, z: (gz + 0.5) * 32, y: gy * 4 + 1, far: 42, storey: true }; this.w.lodList.push(l); this.seatedParts.push(l); }
+    }
     // free seats become things the player can sit on
     for (const r of rooms) if (r.desks) for (const d of r.desks) if (d.free) this.w.item({ x: d.x, y: d.y + 0.6, z: d.z, r: 0.9, label: 'Sit down', kind: 'sit', seat: { x: d.x, y: d.y + (d.stool ? 0.2 : 0), z: d.z, yaw: d.yaw } });
   }
   setSchoolHours(on) {
-    for (const pm of this.seatedParts) pm.visible = on;
+    for (const l of this.seatedParts) { l.hidden = !on; l.o.visible = on; }
     for (const n of this.list) if (n.school && !n.always) { n.off = !on; if (!on) n.p.group.visible = false; }
     for (const s of this.shuttles) s.sh.visible = on;
     this.football.mesh.visible = on;
@@ -208,6 +220,11 @@ export class People {
           const P = this.w.pool; n.x += n.dir * n.speed * dt; if (n.x > P.x1 - 1) n.dir = -1; if (n.x < P.x0 + 1) n.dir = 1;
           n.yaw = n.dir > 0 ? Math.PI / 2 : -Math.PI / 2; n.p.pose = 'swim'; if (!far) n.p.animate(dt, 1); break;
         }
+        case 'roadwalk': {
+          n.s += n.dir * n.speed * dt; if (Math.abs(n.s - ROAD.gateS) > 170) n.dir = -Math.sign(n.s - ROAD.gateS);
+          const o = ROAD.at(n.s); const nx = o.x + o.lx * n.d, nz = o.z + o.lz * n.d;
+          n.yaw = Math.atan2(o.tx * n.dir, o.tz * n.dir); n.x = nx; n.z = nz; n.p.pose = 'walk'; if (!far) n.p.animate(dt, n.speed); break;
+        }
         case 'sitStill': n.p.pose = 'sit'; if (!far) n.p.animate(dt, 0); break;
         case 'teach': n.p.pose = 'teach'; if (!far) n.p.animate(dt, 0); n.yaw = n.room.teacherSpot.yaw + Math.sin(t * 0.4 + n.x) * 0.5; break;
         case 'chat': n.p.pose = Math.sin(t * 0.7 + n.x * 3) > 0.3 ? 'talk' : 'stand'; if (!far) n.p.animate(dt, 0); break;
@@ -246,7 +263,7 @@ export class People {
         const d = Math.hypot(p.x - fb.x, p.z - fb.z); if (d < nd) { nd = d; near = p; }
       });
       if (near) { near.tx = fb.x; near.tz = fb.z; }
-      if (near && nd < 0.6) { const goalX = near.team ? F.x0 : F.x1; const a = Math.atan2(rr(-20, 20) + (F.z0 + F.z1) / 2 - fb.z, goalX - fb.x); const sp = rr(7, 14); fb.vx = Math.cos(a) * sp; fb.vz = Math.sin(a) * sp; }
+      if (near && nd < 0.6) { const gx = F.axis === 'z' ? (F.x0 + F.x1) / 2 + rr(-8, 8) : (near.team ? F.x0 : F.x1), gz = F.axis === 'z' ? (near.team ? F.z0 : F.z1) : rr(-20, 20) + (F.z0 + F.z1) / 2; const a = Math.atan2(gz - fb.z, gx - fb.x); const sp = rr(7, 14); fb.vx = Math.cos(a) * sp; fb.vz = Math.sin(a) * sp; }
       const spd = Math.hypot(fb.vx, fb.vz);
       fb.mesh.position.set(fb.x, 0.11 + Math.abs(Math.sin(t * 6)) * Math.min(0.3, spd * 0.02), fb.z); fb.mesh.rotation.x += fb.vz * dt * 4; fb.mesh.rotation.z -= fb.vx * dt * 4;
     }
@@ -255,7 +272,7 @@ export class People {
       if (g.pl[0].off) { g.ball.visible = false; continue; }
       g.ball.visible = true; g.t += dt;
       const h = g.pl[g.holder];
-      g.pl.forEach((p, i) => { if (!p.tx || rnd() < dt * 0.3) { p.tx = g.hoop.x + rr(-5, 5); p.tz = g.hoop.z + (g.hoop.z < -100 ? rr(2, 8) : rr(-8, -2)); } });
+      g.pl.forEach((p, i) => { if (!p.tx || rnd() < dt * 0.3) { p.tx = g.hoop.x + rr(-5, 5); p.tz = g.hoop.z + g.hoop.dirZ * rr(2, 8); } });
       if (g.phase === 'dribble') {
         g.ball.position.set(h.x + Math.sin(h.yaw) * 0.4, 0.15 + Math.abs(Math.sin(g.t * 7)) * 0.8, h.z + Math.cos(h.yaw) * 0.4);
         if (g.t > 3) { g.phase = 'shoot'; g.t = 0; g.from = g.ball.position.clone(); }

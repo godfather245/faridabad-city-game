@@ -1,7 +1,7 @@
 // Main-road traffic: cars, SUVs, autos, e-rickshaws, bikes and buses. Left-hand traffic,
 // simple car-following, braking for the player and the zebra crossing, honking.
 import * as THREE from 'three';
-import { ROAD } from '../map/outside.js';
+import { ROAD } from '../map/surroundings.js';
 import { makePerson } from '../models/people.js';
 import { rnd, rr, pick } from '../engine/look.js';
 
@@ -89,77 +89,77 @@ export class Traffic {
   constructor(world, scene, audio) {
     this.w = world; this.scene = scene; this.audio = audio;
     this.v = [];
-    // lanes: eastbound (+x) on the school side, westbound (-x) on the far side
-    const half = (ROAD.div0 - ROAD.z0);
-    this.lanes = [
-      { z: ROAD.z0 + half * 0.3, dir: 1 }, { z: ROAD.z0 + half * 0.72, dir: 1 },
-      { z: ROAD.div1 + half * 0.28, dir: -1 }, { z: ROAD.div1 + half * 0.7, dir: -1 },
-    ];
-    const N = 34;
+    // Surajkund Road: two lanes each way, keep left. Vehicles live in road coordinates (s along, d to the left).
+    this.lanes = ROAD.lanes;
+    const N = 46;
     for (let i = 0; i < N; i++) {
       const r = rnd(), lane = i % 4;
       const veh = r < 0.36 ? car('car') : r < 0.5 ? car('suv') : r < 0.68 ? auto(false) : r < 0.76 ? auto(true) : r < 0.93 ? bike() : bus(rnd() < 0.5);
-      if (veh.kind === 'bus' && lane % 2 === 0) { i--; continue; } // buses keep to the outer lanes
-      veh.lane = this.lanes[lane]; veh.x = ROAD.x0 + (i / N) * (ROAD.x1 - ROAD.x0) + rr(-8, 8); veh.speed = veh.max * 0.8; veh.honkT = 0;
+      if (veh.kind === 'bus' && Math.abs(this.lanes[lane].d) < 4) { i--; continue; } // buses keep to the outer lanes
+      veh.lane = this.lanes[lane]; veh.s = (i / N) * ROAD.L + rr(-6, 6); veh.speed = veh.max * 0.8; veh.honkT = 0;
       veh.off = veh.kind === 'bike' ? rr(-0.9, 0.9) : rr(-0.25, 0.25);
       veh.g.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
       scene.add(veh.g); this.v.push(veh);
     }
-    // parked autos at the stand opposite the school
-    for (let i = 0; i < 3; i++) {
-      const a = auto(false); a.g.position.set(28 + i * 4, 0.15, 129.6); a.g.rotation.y = Math.PI; scene.add(a.g);
-      world.solid(28 + i * 4 - 1.35, 0, 129.0, 28 + i * 4 + 1.35, 1.9, 130.2);
+    // autos waiting at the stand by the gate
+    for (const p of world.autoStand || []) {
+      const a = auto(false); a.g.position.set(p.x, 0.02, p.z); a.g.rotation.y = p.rot + Math.PI; scene.add(a.g);
+      world.solid(p.x - 1.4, 0, p.z - 1.4, p.x + 1.4, 1.9, p.z + 1.4);
     }
+    this._o = {};
   }
   setNight(n) { MAT.head.emissiveIntensity = n ? 1.6 : 0.2; MAT.tail.emissiveIntensity = n ? 1.0 : 0.15; }
   update(dt, player) {
-    const P = player.pos, span = ROAD.x1 - ROAD.x0;
-    const onRoad = P.z > ROAD.z0 - 0.5 && P.z < ROAD.z1 + 0.5 && P.y < 2;
+    const P = player.pos, span = ROAD.L, pr = ROAD.project(P.x, P.z), ps = pr.s, pd = pr.d;
+    const onRoad = Math.abs(pd) < ROAD.half + 0.5 && P.y < 2 && ps > 0 && ps < span;
     for (const a of this.v) {
-      // leader in lane
       let gap = 1e9;
       for (const b of this.v) {
         if (b === a || b.lane !== a.lane) continue;
-        let d = (b.x - a.x) * a.lane.dir; if (d < 0) d += span;
+        let d = (b.s - a.s) * a.lane.dir; if (d < 0) d += span;
         d -= (a.L + b.L) / 2; if (d < gap) gap = d;
       }
       let want = a.max;
       if (gap < 18) want = Math.min(want, Math.max(0, (gap - 2.5) * 0.8));
-      // the player standing in front
       let blockedByPlayer = false;
-      if (onRoad && Math.abs(P.z - (a.lane.z + a.off)) < a.W / 2 + 1.1) {
-        const d = (P.x - a.x) * a.lane.dir - a.L / 2;
+      if (onRoad && Math.abs(pd - (a.lane.d + a.off)) < a.W / 2 + 1.1) {
+        const d = (ps - a.s) * a.lane.dir - a.L / 2;
         if (d > -0.5 && d < 16) { want = Math.min(want, Math.max(0, (d - 2) * 1.2)); blockedByPlayer = d < 9; }
       }
-      // slow down near the zebra crossing outside the gate if someone is on it
-      if (onRoad && Math.abs(P.x) < 6) { const d = (0 - a.x) * a.lane.dir; if (d > 0 && d < 22) want = Math.min(want, 4); }
+      // slow down at the zebra crossing outside the gate when someone is on it
+      if (onRoad && Math.abs(ps - ROAD.gateS) < 6) { const d = (ROAD.gateS - a.s) * a.lane.dir; if (d > 0 && d < 22) want = Math.min(want, 4); }
       a.speed += (want - a.speed) * Math.min(1, dt * (want < a.speed ? 3.5 : 0.9));
-      a.x += a.speed * a.lane.dir * dt;
-      if (a.x > ROAD.x1) a.x -= span; if (a.x < ROAD.x0) a.x += span;
-      a.g.visible = Math.abs(a.x - P.x) < 220;
-      a.g.position.set(a.x, 0.02, a.lane.z + a.off);
-      a.g.rotation.y = a.lane.dir > 0 ? 0 : Math.PI;
-      for (const wh of a.wheels) wh.rotation.x -= a.speed * dt / 0.3 * (a.lane.dir > 0 ? 1 : 1);
-      // honk at the player (and occasionally just because)
+      a.s += a.speed * a.lane.dir * dt;
+      if (a.s > span) a.s -= span; if (a.s < 0) a.s += span;
+      const o = ROAD.at(a.s, this._o), d = a.lane.d + a.off;
+      a.x = o.x + o.lx * d; a.z = o.z + o.lz * d;
+      a.g.visible = Math.abs(a.x - P.x) + Math.abs(a.z - P.z) < 260 && a.s > 2 && a.s < span - 2;
+      a.g.position.set(a.x, 0.02, a.z);
+      a.g.rotation.y = Math.atan2(-o.tz * a.lane.dir, o.tx * a.lane.dir);
+      for (const wh of a.wheels) wh.rotation.x -= a.speed * dt / 0.3;
       a.honkT -= dt;
       if (a.honkT <= 0 && (blockedByPlayer && a.speed < 3 || rnd() < dt * 0.012)) {
         a.honkT = rr(2.5, 6);
-        const dist = Math.hypot(a.x - P.x, a.lane.z - P.z);
-        if (dist < 120) this.audio?.horn(a.kind, dist, a.x - P.x, a.lane.z - P.z);
+        const dist = Math.hypot(a.x - P.x, a.z - P.z);
+        if (dist < 120) this.audio?.horn(a.kind, dist, a.x - P.x, a.z - P.z);
       }
     }
   }
-  // keep the player out of vehicles
+  // keep the player out of vehicles (in road coordinates)
   pushOut(p, r = 0.35) {
-    if (p.z < ROAD.z0 - 3 || p.z > ROAD.z1 + 3 || p.y > 3) return;
+    if (p.y > 3) return;
+    const pr = ROAD.project(p.x, p.z);
+    if (Math.abs(pr.d) > ROAD.half + 3) return;
+    const o = ROAD.at(pr.s);
     for (const a of this.v) {
-      const cz = a.lane.z + a.off, hx = a.L / 2 + r, hz = a.W / 2 + r;
-      const dx = p.x - a.x, dz = p.z - cz;
+      const hx = a.L / 2 + r, hz = a.W / 2 + r;
+      let dx = pr.s - a.s; const dz = pr.d - (a.lane.d + a.off);
       if (Math.abs(dx) < hx && Math.abs(dz) < hz) {
         const ox = hx - Math.abs(dx), oz = hz - Math.abs(dz);
-        if (ox < oz) p.x += Math.sign(dx || 1) * ox; else p.z += Math.sign(dz || 1) * oz;
+        if (ox < oz) { const k = Math.sign(dx || 1) * ox; p.x += o.tx * k; p.z += o.tz * k; }
+        else { const k = Math.sign(dz || 1) * oz; p.x += o.lx * k; p.z += o.lz * k; }
       }
     }
   }
-  nearestVehicle(p) { let best = 1e9; for (const a of this.v) best = Math.min(best, Math.hypot(a.x - p.x, a.lane.z - p.z) - a.L / 2); return best; }
+  nearestVehicle(p) { let best = 1e9; for (const a of this.v) best = Math.min(best, Math.hypot(a.x - p.x, a.z - p.z) - a.L / 2); return best; }
 }

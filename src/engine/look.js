@@ -119,6 +119,7 @@ export function buildTextures() {
   T.mats = tex(256, 256, (g, w, h) => { const c = ['#e53935', '#1e88e5', '#fdd835', '#43a047', '#ec407a']; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = c[(x + y * 2) % 5]; g.fillRect(x * 64, y * 64, 64, 64); } g.strokeStyle = 'rgba(0,0,0,.15)'; g.lineWidth = 2; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, h); g.moveTo(0, i * 64); g.lineTo(w, i * 64); g.stroke(); } });
   T.shutter = tex(128, 128, (g, w, h) => { for (let y = 0; y < h; y += 8) { g.fillStyle = y % 16 ? '#8f969b' : '#a8afb4'; g.fillRect(0, y, w, 8); } });
   T.kerb = tex(128, 32, (g, w, h) => { for (let x = 0; x < w; x += 32) { g.fillStyle = (x / 32) % 2 ? '#f2f2f2' : '#1c1c1c'; g.fillRect(x, 0, 32, h); } });
+  T.scrub = tex(256, 256, (g, w, h) => { g.fillStyle = '#9a8f62'; g.fillRect(0, 0, w, h); speckle(g, w, h, 9000, ['#8a8352', '#a89a6c', '#7d7a48', '#b3a37a', '#6f7340', '#c0ad84'], 1, 5, .55); });
   T.hill = tex(256, 256, (g, w, h) => { g.fillStyle = '#7d7a4c'; g.fillRect(0, 0, w, h); speckle(g, w, h, 8000, ['#5f6b38', '#8e8455', '#6c7440', '#9a8d62', '#4f5c30'], 2, 6, .6); });
   T.solar = tex(128, 128, (g, w, h) => { g.fillStyle = '#1b2a4a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#9fb0c8'; g.lineWidth = 2; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, h); g.moveTo(0, i * 32); g.lineTo(w, i * 32); g.stroke(); } });
   T.house = tex(256, 256, (g, w, h) => {
@@ -210,6 +211,7 @@ export function buildMaterials() {
   M.mats = lam({ color: 0xffffff, map: T.mats }, [2.4, 2.4]); M.mats.userData.cast = false;
   M.shutter = lam({ color: 0xffffff, map: T.shutter }, [2, 2]);
   M.kerb = lam({ color: 0xffffff, map: T.kerb }, [2, 0.5]);
+  M.scrub = lam({ color: 0xffffff, map: T.scrub }, [8, 8]); M.scrub.userData.cast = false;
   M.hill = lam({ color: 0xffffff, map: T.hill }, [30, 30]);
   M.solar = lam({ color: 0xffffff, map: T.solar }, [1.6, 1]);
   M.tank = lam({ color: 0x23272b });

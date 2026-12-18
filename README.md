@@ -1,11 +1,13 @@
 # NCR Simulator
 
-An open-world, third-person browser game set in Faridabad. Version 1 is the MVN Aravali Hills school campus and the road outside it.
+An open-world, third-person browser game set in Faridabad. It starts with the MVN Aravali Hills school campus (Sector 43) and the real streets around it, built to scale from map data.
 
 **Play:** https://godfather245.github.io/faridabad-city-game/ (laptop with a mouse is best)
 
 ## What's in it
-- Palm-lined main gate, guard cabin, bus parking, flag and fountain
+- The campus at true size: the senior wing's real outline (about 70 m by 50 m around its courtyard), the reception block, the junior wing, and the real plot boundary, sports grounds, pool and parking
+- The neighbourhood around it from OpenStreetMap and Overture: Surajkund Road with traffic in the correct lanes, the side roads, about 140 real buildings with their heights, and some 10,000 trees placed where satellite imagery shows them
+- Palm-lined main gate, guard cabin, bus parking and flag
 - Reception lobby with the Principal's and VP's offices (doors open with E)
 - The senior wing: four floors around a courtyard with badminton courts, stairs on two corners, a roof you can walk on
 - Classrooms with pink walls, desks, whiteboards, fans and classes in session; physics, chemistry and biology labs, computer and laptop labs, library, canteen, music, art, medical and staff rooms
@@ -22,6 +24,9 @@ An open-world, third-person browser game set in Faridabad. Version 1 is the MVN 
 Serve the folder with any static server, for example `python3 -m http.server`, then open http://localhost:8000. Debug options in the URL: `?at=x,y,z,yaw` to start at a spot, `?t=21` for the hour, `?q=low|medium|high` for graphics.
 
 ## Disclaimer
-Unofficial fan project, not affiliated with Modern Vidya Niketan. The layout is built from photos and memory. All people, shops and brands in the game are fictional.
+Unofficial fan project, not affiliated with Modern Vidya Niketan. The layout is built from map data, photos and memory; room layouts inside are approximate. All people, shops and brands in the game are fictional.
+
+## Map data
+Roads and building footprints © OpenStreetMap contributors (ODbL) and Overture Maps Foundation (CDLA Permissive 2.0 / ODbL), converted to game coordinates in `src/map/data/area.js`. Satellite imagery was used only as a tracing reference; none ships with the game.
 
 three.js is MIT licensed (see `vendor/three/LICENSE`).

@@ -22,6 +22,7 @@ export class World {
     this.map = [];            // minimap shapes
     this.updaters = [];       // per-frame callbacks
     this.instMeshes = new Map();
+    this.lodList = [];
     this.fans = []; this.lamps = []; this.doors = [];
   }
 
@@ -106,7 +107,8 @@ export class World {
     let best = null;
     for (const zn of this.zones) {
       if (x < zn.x0 || x > zn.x1 || z < zn.z0 || z > zn.z1 || y < zn.y0 || y > zn.y1) continue;
-      const area = (zn.x1 - zn.x0) * (zn.z1 - zn.z0);
+      if (zn.fn && !zn.fn(x, z)) continue;
+      const area = zn.fn ? 1e7 : (zn.x1 - zn.x0) * (zn.z1 - zn.z0);
       if (!best || zn.pri > best.pri || (zn.pri === best.pri && area < best.area)) best = { ...zn, area };
     }
     return best;
@@ -172,9 +174,11 @@ export class World {
   place(name, x, y, z, rot = 0, color = null, scale = 1) {
     const parts = this.protos.get(name); if (!parts) throw new Error('no proto ' + name);
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, rot), new THREE.Vector3(scale, scale, scale));
+    // bucket by 32 m cell and storey so each bucket is culled on its own (frustum and distance)
+    const cx = Math.floor(x / 32), cz = Math.floor(z / 32), fy = Math.floor((y + 0.5) / 4);
     parts.forEach((p, i) => {
-      const k = name + '#' + i;
-      let e = this.inst.get(k); if (!e) this.inst.set(k, e = { part: p, ms: [], cs: [] });
+      const k = name + '#' + i + '@' + cx + ',' + cz + ',' + fy;
+      let e = this.inst.get(k); if (!e) this.inst.set(k, e = { part: p, ms: [], cs: [], cx: (cx + 0.5) * 32, cz: (cz + 0.5) * 32, y: fy * 4 + 1 });
       e.ms.push(m.clone()); e.cs.push(color);
     });
   }
@@ -199,7 +203,15 @@ export class World {
       im.computeBoundingSphere();
       this.scene.add(im);
       this.instMeshes.set(k, im);
+      // small props vanish with distance; big ones (buses, cars, benches outdoors) stay longer
+      if (!e.part.geo.boundingSphere) e.part.geo.computeBoundingSphere();
+      const r = e.part.geo.boundingSphere.radius * (e.ms[0].getMaxScaleOnAxis?.() || 1);
+      const small = r <= 0.9; this.lodList.push({ o: im, x: e.cx, z: e.cz, y: e.y, far: r > 1.6 ? 400 : small ? 42 : 120, storey: small });
     }
+  }
+  // hide distance-culled things; call once a frame with the camera/player position
+  cullFar(p) {
+    for (const l of this.lodList) l.o.visible = !l.hidden && Math.abs(l.x - p.x) + Math.abs(l.z - p.z) < l.far + 23 && !(l.storey && Math.abs(l.y - p.y) > 5.5);
   }
 }
 

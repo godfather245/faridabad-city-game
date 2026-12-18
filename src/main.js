@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { World } from './engine/world.js';
 import { buildTextures, buildMaterials, M, setAniso, pick, rnd } from './engine/look.js';
 import { registerProtos } from './models/props.js';
-import { buildSchool, rooms, G, CY } from './map/school.js';
-import { buildOutside, ROAD } from './map/outside.js';
+import { buildCampus, rooms, G, CY, GATE, ENTRANCE } from './map/mvn.js';
+import { buildSurroundings, ROAD, updateTrees } from './map/surroundings.js';
 import { Player } from './game/player.js';
 import { People, LINES } from './game/npcs.js';
 import { Traffic } from './game/traffic.js';
@@ -61,7 +61,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), new THREE.Sha
 sky.renderOrder = -1; scene.add(sky);
 const stars = new THREE.Points((() => { const g = new THREE.BufferGeometry(), a = []; for (let i = 0; i < 900; i++) { const t = Math.random() * Math.PI * 2, p = Math.acos(Math.random() * 0.95); a.push(Math.sin(p) * Math.cos(t) * 900, Math.cos(p) * 900, Math.sin(p) * Math.sin(t) * 900); } g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); return g; })(), new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
 scene.add(stars);
-scene.fog = new THREE.Fog(0xcfd8e0, 80, 620);
+scene.fog = new THREE.Fog(0xcfd8e0, 90, 760);
 
 const hemi = new THREE.HemisphereLight(0xdfeaff, 0x8a7a5e, 1.0); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1d6, 2.4); sun.castShadow = true; scene.add(sun); scene.add(sun.target);
@@ -75,7 +75,9 @@ function applyQuality() {
   if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); sun.shadow.map?.dispose(); sun.shadow.map = null; }
   scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); });
   camera.far = q === 'low' ? 500 : 1400; camera.updateProjectionMatrix();
-  scene.fog.far = q === 'low' ? 380 : 620;
+  sky.scale.setScalar(Math.min(1, camera.far * 0.9 / 1000)); stars.scale.copy(sky.scale);
+  scene.fog.far = q === 'low' ? 420 : 760;
+  if (world) { world.treeFar = q === 'low' ? 380 : 520; world.treeLod = q === 'high' ? 220 : 140; }
   resize();
 }
 // pool of point lights that follow the player through lit rooms and street lamps
@@ -94,10 +96,11 @@ async function boot() {
   buildTextures(); buildMaterials();
   world = new World(scene);
   registerProtos(world);
-  await step('Building the senior wing, floor by floor');
-  buildSchool(world, scene);
-  await step('Laying the main road and the shops');
-  buildOutside(world, scene);
+  await step('Building MVN to scale, floor by floor');
+  buildCampus(world, scene);
+  await step('Laying Surajkund Road, the neighbours and the Aravalli scrub');
+  buildSurroundings(world, scene);
+  world.mapLabels = [['Senior Wing', -22, 33], ['Reception', -40, 4], ['Junior Wing', -22, -22], ['Football', 65, 0], ['Pool', 20, -70], ['Assembly', 75, 50], ['Surajkund Road', -150, 20], ['Manav Rachna University', 60, -150], ['Aravali International', 20, 120], ['Bus parking', 131, -10]];
   await step('Merging geometry');
   world.finalize();
   // fan blades as one instanced mesh, spun every frame
@@ -154,7 +157,7 @@ function start() {
   player = new Player(world, scene, camera, { gender: settings.gender, shirt: o.shirt, pants: o.pants });
   player.sens = settings.sens; player.invY = settings.invY;
   player.onStep = run => audio.step(player.surface, run);
-  const sp = { gate: [0, 0, 98, Math.PI], reception: [0, G, 39, Math.PI], courtyard: [60, G, 12, Math.PI] }[settings.spawn] || [0, 0, 98, Math.PI];
+  const sp = { gate: [GATE.x + 2.5, 0, GATE.z, Math.PI / 2], reception: [ENTRANCE.x + 3, G, ENTRANCE.z, Math.PI / 2], courtyard: [-22, G, 17.5, 0] }[settings.spawn] || [GATE.x + 2.5, 0, GATE.z, Math.PI / 2];
   if (Q.get('at')) { const a = Q.get('at').split(',').map(Number); sp[0] = a[0]; sp[1] = a[1]; sp[2] = a[2]; sp[3] = a[3] ?? 0; }
   player.spawn(sp[0], Math.max(0, world.heightAt(sp[0], sp[2], sp[1] + 0.7)), sp[2], sp[3]);
   for (const [h] of BELLS) if (h < state.hour) state.bells.add(h);
@@ -304,7 +307,7 @@ function loop() {
   const dt = Math.min(0.05, clock.getDelta()); t += dt;
   if (!started) {
     // slow orbit over the gate on the title screen
-    const a = t * 0.05; camera.position.set(Math.sin(a) * 60, 26, 95 + Math.cos(a) * 40); camera.lookAt(30, 4, 10);
+    const a = t * 0.05; camera.position.set(-30 + Math.sin(a) * 95, 34, Math.cos(a) * 95); camera.lookAt(-25, 6, 5);
     const k = updateSky(state.hour); people?.update(dt, t, { pos: camera.position }); traffic?.update(dt, { pos: new THREE.Vector3(0, 99, 0) });
     animateWorld(dt, k); renderer.render(scene, camera); return;
   }
@@ -314,7 +317,7 @@ function loop() {
   if (state.hour >= 24) { state.hour -= 24; state.day++; state.bells.clear(); }
   for (const [h, msg] of BELLS) if (state.hour >= h && !state.bells.has(h)) {
     state.bells.add(h);
-    if (state.day % 7 < 6 && state.hour - h < 0.05) { const inCampus = Math.abs(player.pos.x) < 130 && player.pos.z < 110; if (inCampus) audio.bell(); ui.say('🔔', msg, 5); }
+    if (state.day % 7 < 6 && state.hour - h < 0.05) { const inCampus = player.pos.x > -110 && player.pos.x < 120 && Math.abs(player.pos.z) < 90; if (inCampus) audio.bell(); ui.say('🔔', msg, 5); }
   }
   const schoolOn = state.day % 7 < 6 && state.hour > 7.4 && state.hour < 14.6;
   if (schoolOn !== people.schoolOn) people.setSchoolHours(schoolOn);
@@ -346,7 +349,7 @@ function loop() {
   let crowd = 0;
   if (schoolOn) for (const n of people.list) { if (n.off || !n.p.group.visible) continue; const d = Math.abs(n.x - player.pos.x) + Math.abs(n.z - player.pos.z) + Math.abs(n.y - player.pos.y) * 3; if (d < 25) crowd += (25 - d) / 25; }
   const nearFan = indoor && schoolOn ? 1 : 0;
-  const P = world.pool, wd = Math.min(Math.hypot(player.pos.x + 28, player.pos.z - 72), P ? Math.hypot(player.pos.x - (P.x0 + P.x1) / 2, player.pos.z - (P.z0 + P.z1) / 2) - 10 : 99);
+  const P = world.pool, wd = P ? Math.hypot(player.pos.x - (P.x0 + P.x1) / 2, player.pos.z - (P.z0 + P.z1) / 2) - 10 : 99;
   audio.update(dt, { z: player.pos.z, indoor, crowd: Math.min(1.5, crowd / 6), fan: nearFan, water: Math.max(0, 1 - wd / 20), night: k.glow > 0.5, roof: player.pos.y > 15 });
   if (player.swimming !== state.wasSwim) { if (player.swimming) audio.splash(true); state.wasSwim = player.swimming; }
 
@@ -371,7 +374,7 @@ function surfaceAt(zn, p) {
   if (player.swimming) return 'water';
   if (p.y > 0.3) return zn?.name?.includes('Reception') || zn?.name?.includes('Principal') ? 'marble' : 'tile';
   const n = zn?.name || '';
-  if (n.includes('Playground') || n.includes('Lawn') || n.includes('Garden')) return 'grass';
+  if (/Football|Cricket|lawn|Avenue|forest|Lawn/.test(n)) return 'grass';
   if (n.includes('Volleyball')) return 'sand';
   return 'tile';
 }
@@ -385,16 +388,16 @@ function animateWorld(dt, k) {
   // reception sliding doors
   const p = player ? player.pos : null;
   if (world.recDoors) {
-    const d0 = world.recDoors[0].mesh.position;
-    const near = p && Math.abs(p.x) < 4 && Math.abs(p.z - d0.z) < 4 && p.y < 3;
+    const c = world.recDoorAt;
+    const near = p && Math.abs(p.x - c.x) < 4 && Math.abs(p.z - c.z) < 4 && p.y < 3;
     world.recOpen = (world.recOpen || 0) + ((near ? 1 : 0) - (world.recOpen || 0)) * Math.min(1, dt * 5);
-    for (const d of world.recDoors) d.mesh.position.x = d.base + d.s * world.recOpen * 2.85;
+    for (const d of world.recDoors) d.mesh.position[d.axis || 'x'] = d.base + d.s * world.recOpen * 2.4;
     world.recDoorCol.on = world.recOpen < 0.7;
   }
-  for (const d of world.doors) { d.t += ((d.open ? 1 : 0) - d.t) * Math.min(1, dt * 4); d.pivot.rotation.y = d.t * Math.PI * 0.5; d.col.on = d.t < 0.5; }
+  for (const d of world.doors) { d.t += ((d.open ? 1 : 0) - d.t) * Math.min(1, dt * 4); d.pivot.rotation.y = (d.base || 0) + d.t * (d.swing ?? Math.PI * 0.5); d.col.on = d.t < 0.5; }
   // flag, fountain, pool water
   if (world.flag) world.flag.children.forEach((m, i) => { if (m.geometry.type !== 'PlaneGeometry') return; const pos = m.geometry.attributes.position; for (let j = 0; j < pos.count; j++) { const x = pos.getX(j) + 1.2; pos.setZ(j, Math.sin(x * 2.2 - t * 5) * 0.12 * (x / 2.4)); } pos.needsUpdate = true; });
-  if (world.spout) world.spout.scale.y = 1 + Math.sin(t * 7) * 0.06;
+  updateTrees(world, p || camera.position); world.cullFar(p || camera.position);
   if (M.water.map) { M.water.map.offset.x = t * 0.02; M.water.map.offset.y = Math.sin(t * 0.3) * 0.05; }
   // point-light pool: nearest ceiling lights (and street lamps at night)
   if (p) {

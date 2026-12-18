@@ -1,10 +1,10 @@
 // HUD: place name, clock, interaction prompt, subtitles, minimap, big map and notes.
 const $ = id => document.getElementById(id);
 const COLORS = {
-  field: '#7fa858', grass: '#8bb56a', park: '#c9c1a8', colony: '#d8cfbf', soc: '#d6d0c4', road: '#585b60', water: '#4fb3d9',
+  forest: '#7d8a52', field: '#7fa858', grass: '#8bb56a', park: '#c9c1a8', colony: '#d8cfbf', soc: '#d6d0c4', road: '#585b60', water: '#4fb3d9',
   court: '#c97a63', court2: '#b5584a', bld: '#e8a8a8', bld2: '#d8c6b8', shop: '#e0b070',
 };
-const ORDER = ['field', 'grass', 'park', 'colony', 'soc', 'road', 'water', 'bld2', 'bld', 'court', 'court2', 'shop'];
+const ORDER = ['forest', 'field', 'grass', 'park', 'colony', 'soc', 'road', 'water', 'bld2', 'bld', 'court', 'court2', 'shop'];
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export class UI {
@@ -17,25 +17,28 @@ export class UI {
   buildMap() {
     const shapes = this.w.map;
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-    for (const s of shapes) { x0 = Math.min(x0, s.x0); z0 = Math.min(z0, s.z0); x1 = Math.max(x1, s.x1); z1 = Math.max(z1, s.z1); }
-    x0 = Math.max(x0, -440); x1 = Math.min(x1, 440);
+    for (const s of shapes) {
+      const pts = s.pts || s.line;
+      if (pts) for (const [x, z] of pts) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
+      else { x0 = Math.min(x0, s.x0); z0 = Math.min(z0, s.z0); x1 = Math.max(x1, s.x1); z1 = Math.max(z1, s.z1); }
+    }
+    x0 = Math.max(x0, -460); x1 = Math.min(x1, 460); z0 = Math.max(z0, -460); z1 = Math.min(z1, 460);
     const S = this.S = 3; // pixels per metre
     this.mb = { x0, z0, x1, z1 };
     const c = this.mapCanvas = document.createElement('canvas'); c.width = Math.ceil((x1 - x0) * S); c.height = Math.ceil((z1 - z0) * S);
     const g = c.getContext('2d');
-    g.fillStyle = '#b9b08f'; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = '#a9a57c'; g.fillRect(0, 0, c.width, c.height);
+    const X = x => (x - x0) * S, Z = z => (z - z0) * S;
     const sorted = [...shapes].sort((a, b) => ORDER.indexOf(a.k) - ORDER.indexOf(b.k));
     for (const s of sorted) {
-      g.fillStyle = COLORS[s.k] || '#cccccc';
-      g.fillRect((s.x0 - x0) * S, (s.z0 - z0) * S, (s.x1 - s.x0) * S, (s.z1 - s.z0) * S);
-      if (s.k === 'bld' || s.k === 'bld2' || s.k === 'shop') { g.strokeStyle = 'rgba(60,30,30,.5)'; g.lineWidth = 1; g.strokeRect((s.x0 - x0) * S, (s.z0 - z0) * S, (s.x1 - s.x0) * S, (s.z1 - s.z0) * S); }
+      g.fillStyle = g.strokeStyle = COLORS[s.k] || '#cccccc';
+      if (s.line) { g.lineWidth = s.wd * S; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); s.line.forEach(([x, z], i) => i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))); g.stroke(); continue; }
+      if (s.pts) { g.beginPath(); s.pts.forEach(([x, z], i) => i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))); g.closePath(); g.fill(); g.strokeStyle = 'rgba(60,30,30,.45)'; g.lineWidth = 1; g.stroke(); continue; }
+      g.fillRect(X(s.x0), Z(s.z0), (s.x1 - s.x0) * S, (s.z1 - s.z0) * S);
+      if (s.k === 'bld' || s.k === 'bld2' || s.k === 'shop') { g.strokeStyle = 'rgba(60,30,30,.5)'; g.lineWidth = 1; g.strokeRect(X(s.x0), Z(s.z0), (s.x1 - s.x0) * S, (s.z1 - s.z0) * S); }
     }
-    // labels
     g.font = '600 22px Poppins, sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(30,20,20,.85)';
-    const lab = (t, x, z) => g.fillText(t, (x - x0) * S, (z - z0) * S);
-    lab('Senior Wing', 60, -20); lab('Reception', 0, 30); lab('Junior Wing', -60, 30); lab('Assembly', 0, -30);
-    lab('Playground', -45, -135); lab('Pool', -101, -99); lab('Main Road', 60, 123); lab('Shops', -4, 140);
-    lab('Aravali Greens', 200, 175); lab('Surya Vihar', -200, 175);
+    for (const [t, x, z] of this.w.mapLabels || []) g.fillText(t, X(x), Z(z));
   }
   setPlace(z, sub) {
     const name = z ? z.name : 'Faridabad', s = z ? z.sub : 'Sector 88';
@@ -91,7 +94,7 @@ export class UI {
     const vw = Math.min(window.innerWidth * 0.9, 1200), vh = window.innerHeight * 0.8;
     const mw = this.mapCanvas.width, mh = this.mapCanvas.height;
     // show the school and its surroundings, not the whole strip of road
-    const fx0 = -140, fx1 = 140, fz0 = -195, fz1 = 200;
+    const fx0 = -170, fx1 = 150, fz0 = -150, fz1 = 130;
     const sc = Math.min(vw / ((fx1 - fx0) * this.S), vh / ((fz1 - fz0) * this.S));
     c.width = (fx1 - fx0) * this.S * sc; c.height = (fz1 - fz0) * this.S * sc;
     const g = c.getContext('2d');
