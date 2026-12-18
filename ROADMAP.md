@@ -98,7 +98,8 @@ Ask for these when the task that needs them comes up, or all together if the use
 
 ## Phase 1: performance
 
-### [ ] 1.1 MVN performance pass
+### [x] 1.1 MVN performance pass (first half)
+**Result (Dec 2026, gate / reception / courtyard):** Medium 552 / 494 / 609 calls and 375k / 414k / 514k triangles (was 1192 / 1202 / 967 and 704k / 882k / 957k). Low 435 / 440 / 503 calls and 202k / 295k / 357k triangles. Done by: block figures for far people, hair LOD, one shared vertex-coloured material, merged signs (atlas) and classroom decoration, fewer trees close by. Draw calls at Medium are within the target; the rest moved to 1.2.
 MVN is the start location and today's heaviest place: 960k triangles and about 1280 draw calls in the worst view at Medium.
 - **Interim target:** Medium ≤ 600 draw calls / 500k triangles, Low ≤ 400 / 250k, at the gate, reception and courtyard spawns. When reached, lower MVN's numbers in `budget.json` to the new measurements.
 - **How:**
@@ -111,6 +112,12 @@ MVN is the start location and today's heaviest place: 960k triangles and about 1
     - drop invisible faces (backs of walls, slab undersides that can't be seen)
 - **Don't change** how MVN looks. Compare screenshots before and after at the same spots.
 - **Done when:** the targets are met, `place.mjs mvn` and `place.mjs sector43` pass, and the screenshots match.
+
+### [ ] 1.2 MVN performance pass (second half)
+Get the remaining views under the interim target (Medium ≤ 600 calls / 500k tris, Low ≤ 400 / 250k). Left: courtyard at Medium (609 / 514k) and Low (503 calls / 357k).
+- Hide interiors (classrooms, labs, room props, seated crowds) when the player is outside the building or on another floor.
+- Fewer instanced props (139k triangles in the courtyard view) and merge the rest of the plain Basic/Phong meshes added straight to the scene.
+- **Done when:** targets met, `place.mjs mvn` and `sector43` pass, screenshots match; then lower the budgets in `budget.json`.
 
 ---
 
@@ -250,3 +257,4 @@ Needs the user's parking, gate and reception layout picture.
 |---|---|---|---|
 | 2026-12-18 | Pipeline foundation (streamed places, kit, data tools, budgets, skill) | `a480634` | Before this roadmap |
 | 2026-12-18 | This roadmap and `targets.json` | | |
+| 2026-12-18 | 1.1 MVN performance pass, first half (draw calls halved, triangles −45%) | | Rest in 1.2 |

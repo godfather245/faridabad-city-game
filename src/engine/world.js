@@ -25,6 +25,7 @@ export class World {
     this.updaters = [];       // per-frame callbacks
     this.instMeshes = new Map();
     this.lodList = [];
+    this._canon = new Map();
     this.fans = []; this.lamps = []; this.doors = [];
     this.treeChunks = [];
     this.groundHoles = [];    // rects the tiled base ground leaves open (pools, ramps down)
@@ -164,8 +165,30 @@ export class World {
   }
 
   // ---------- static geometry ----------
-  add(mat, g) {
-    if (!g.index) g = g; // non-indexed kept separate
+  // Plain coloured materials (no texture, glow or transparency) all draw with one vertex-coloured material, so
+  // everything made of them merges into a few meshes instead of one mesh per colour. Other materials that are
+  // identical in every setting share one material.
+  canon(mat) {
+    if (mat.map || mat.emissiveMap || mat.alphaMap || mat.normalMap || mat.bumpMap || mat.userData.unique || !mat.color) return mat;
+    if (mat.isMeshLambertMaterial && !mat.vertexColors && mat.opacity === 1 && !mat.transparent && mat.side === THREE.FrontSide && !mat.flatShading && mat.emissive.getHex() === 0 && !mat.alphaTest) {
+      const k = 'vc:' + (mat.userData.cast !== false) + (mat.userData.receive !== false);
+      let c = this._canon.get(k);
+      if (!c) { c = new THREE.MeshLambertMaterial({ vertexColors: true }); c.userData.cast = mat.userData.cast; c.userData.receive = mat.userData.receive; this._canon.set(k, c); }
+      return c;
+    }
+    const key = [mat.type, mat.color.getHex(), mat.emissive?.getHex(), mat.emissiveIntensity, mat.opacity, mat.transparent, mat.side, mat.flatShading, mat.roughness, mat.metalness, mat.vertexColors, mat.depthWrite, mat.alphaTest, JSON.stringify(mat.userData)].join('|');
+    return this._canon.get(key) || (this._canon.set(key, mat), mat);
+  }
+  add(orig, g) {
+    const mat = this.canon(orig);
+    if (mat !== orig && mat.vertexColors && !orig.vertexColors && !g.attributes.color) {
+      const n = g.attributes.position.count, a = new Float32Array(n * 3), { r, g: gg, b } = orig.color;
+      for (let i = 0; i < n; i++) { a[i * 3] = r; a[i * 3 + 1] = gg; a[i * 3 + 2] = b; }
+      g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+      // every geometry in this shared bucket must carry exactly the same attributes to merge: position, normal, color
+      for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'color') g.deleteAttribute(name);
+      if (!g.attributes.normal) g.computeVertexNormals();
+    }
     g.computeBoundingBox();
     const c = new THREE.Vector3(); g.boundingBox.getCenter(c);
     const k = this.cur + ':' + mat.uuid + (g.index ? 'i' : 'n') + Math.floor(c.x / this.chunk) + ',' + Math.floor(c.z / this.chunk);
@@ -210,11 +233,11 @@ export class World {
   place(name, x, y, z, rot = 0, color = null, scale = 1) {
     const parts = this.protos.get(name); if (!parts) throw new Error('no proto ' + name);
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, rot), new THREE.Vector3(scale, scale, scale));
-    // bucket by 32 m cell and storey so each bucket is culled on its own (frustum and distance)
-    const cx = Math.floor(x / 32), cz = Math.floor(z / 32), fy = Math.floor((y + 0.5) / 4);
+    // bucket by 48 m cell and storey so each bucket is culled on its own (frustum and distance)
+    const cx = Math.floor(x / 48), cz = Math.floor(z / 48), fy = Math.floor((y + 0.5) / 4);
     parts.forEach((p, i) => {
       const k = this.cur + ':' + name + '#' + i + '@' + cx + ',' + cz + ',' + fy;
-      let e = this.inst.get(k); if (!e) this.inst.set(k, e = { part: p, ms: [], cs: [], cx: (cx + 0.5) * 32, cz: (cz + 0.5) * 32, y: fy * 4 + 1, place: this.cur });
+      let e = this.inst.get(k); if (!e) this.inst.set(k, e = { part: p, ms: [], cs: [], cx: (cx + 0.5) * 48, cz: (cz + 0.5) * 48, y: fy * 4 + 1, place: this.cur });
       e.ms.push(m.clone()); e.cs.push(color);
     });
   }
@@ -229,6 +252,9 @@ export class World {
       mesh.receiveShadow = b.mat.userData.receive !== false;
       mesh.matrixAutoUpdate = false; mesh.updateMatrix();
       this.groupOf(b.place).add(mesh);
+      // tiny pieces (signs, small fittings) are not worth a draw call from far away
+      const tris = (g.index ? g.index.count : g.attributes.position.count) / 3;
+      if (tris < 60 && g.boundingSphere.radius < 6) this.lodList.push({ o: mesh, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, y: 0, far: 28, storey: false, place: b.place });
     }
     this.buckets.clear();
     for (const [k, e] of this.inst) {

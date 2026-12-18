@@ -40,7 +40,10 @@ export const LINES = {
   vendor: ['Sabzi le lo! Taaza tamatar, ₹40 kilo.', 'Bhaiya kuch chahiye? Sab milta hai.', 'Doodh, bread, ande. Sab hai.'],
 };
 
-const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _m = new THREE.Matrix4(), _c = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
+const FAR_MAX = 240;
+// people who can be drawn as a block figure from a distance (not seated, swimming, teaching or otherwise posed)
+const FAR_OK = new Set(['loop', 'wander', 'roadwalk', 'path', 'idle', 'chat', 'football', 'bball', 'teach', 'badminton', 'play']);
 
 export class People {
   constructor(world, scene) {
@@ -48,7 +51,29 @@ export class People {
     this.list = [];
     this.seated = [];
     this.balls = [];
+    // how far (walking distance: |dx| + |dz|) people are drawn in full, as the simple body, as a block figure, or not at all
+    this.detailDist = 26; this.lodDist = 50; this.visDist = 85;
+    this.initFar();
     this.build();
+  }
+  // Far away people are drawn as cheap block figures (about 180 triangles) in four instanced meshes,
+  // instead of a skinned body and hair (about 6,000 triangles, three draw calls each).
+  initFar() {
+    const B = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+    const geos = [
+      mergeGeometries([B(0.42, 0.58, 0.24, 0, 1.14, 0), B(0.11, 0.56, 0.13, -0.27, 1.12, 0), B(0.11, 0.56, 0.13, 0.27, 1.12, 0)]),
+      new THREE.SphereGeometry(0.115, 8, 6).scale(0.95, 1.1, 1).translate(0, 1.58, 0),
+      new THREE.SphereGeometry(0.125, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.62, -0.005),
+      mergeGeometries([B(0.16, 0.85, 0.17, -0.1, 0.425, 0), B(0.16, 0.85, 0.17, 0.1, 0.425, 0)]),
+    ];
+    this.far = { k: 0, meshes: geos.map(g => { const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: 0xffffff }), FAR_MAX); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; this.scene.add(m); return m; }) };
+  }
+  pushFar(n) {
+    const F = this.far, i = F.k++, L = n.p.look, sc = L.height / 1.7;
+    _m.compose(_p.set(n.x, n.y, n.z), _q.setFromAxisAngle(UP, n.yaw), _s.set(sc, sc, sc));
+    if (!n.rgb) { n.rgb = new Float32Array(12); [L.shirt, L.skin, L.hair, L.low].forEach((c, k) => _c.set(c).toArray(n.rgb, k * 3)); }
+    for (let k = 0; k < 4; k++) { const m = F.meshes[k]; _m.toArray(m.instanceMatrix.array, i * 16); const a = m.instanceColor.array; a[i * 3] = n.rgb[k * 3]; a[i * 3 + 1] = n.rgb[k * 3 + 1]; a[i * 3 + 2] = n.rgb[k * 3 + 2]; }
+    _s.set(1, 1, 1);
   }
   add(person, o) {
     const n = { p: person, x: 0, y: G, z: 0, yaw: 0, speed: 0, mode: 'idle', t: rr(0, 4), talkT: 0, lines: LINES.student, name: 'Student', ...o };
@@ -191,7 +216,7 @@ export class People {
   nearest(x, y, z, r) {
     let best = null, bd = r;
     for (const n of this.list) {
-      if (n.off || !n.p.group.visible || Math.abs(n.y - y) > 2) continue;
+      if (n.off || !n.active || Math.abs(n.y - y) > 2) continue;
       const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n; }
     }
     return best;
@@ -245,16 +270,19 @@ export class People {
   update(dt, t, player) {
     const px = player.pos.x, pz = player.pos.z, py = player.pos.y;
     this.updateCrowds(px, py, pz);
+    this.far.k = 0;
     for (const n of this.list) {
       if (n.off) continue;
       const dist = Math.abs(n.x - px) + Math.abs(n.z - pz), dy = Math.abs(n.y - py);
-      // draw only people near the player (and on nearby floors)
-      const vis = dist < 85 && !(dy > 6 && dist > 20);
-      n.p.group.visible = vis;
-      if (vis && n.p.detail) n.p.detail(dist < (this.detailDist ?? 26));
-      const sh = vis && dist < 40;
+      // draw only people near the player (and on nearby floors); n.active = close enough to matter in the game
+      const vis = n.active = dist < this.visDist && !(dy > 6 && dist > 20);
+      // 3 full body, 2 simple body, 1 block figure, 0 not drawn
+      let tier = !vis ? 0 : dist < this.detailDist ? 3 : (dist < this.lodDist || n.talkT > 0 || !n.p.look || !FAR_OK.has(n.mode) || this.far.k >= FAR_MAX) ? 2 : 1;
+      n.p.group.visible = tier >= 2;
+      if (tier >= 2 && n.p.detail) n.p.detail(tier === 3);
+      const sh = tier >= 2 && dist < 40;
       if (sh !== n.sh) { n.sh = sh; n.p.group.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
-      const far = !vis || dist > 60;
+      const far = tier < 2 || dist > 60;
       if (n.talkT > 0 && (n.mode !== 'scripted' || n.kind === 'date')) {
         n.talkT -= dt;
         if (n.mode !== 'sitStill' && n.mode !== 'swim') { n.yaw = lerpA(n.yaw, n.faceYaw, Math.min(1, dt * 6)); n.p.pose = 'talk'; n.p.animate(dt, 0); }
@@ -314,7 +342,9 @@ export class People {
         default: n.p.pose = 'stand'; if (!far) n.p.animate(dt, 0);
       }
       this.apply(n);
+      if (tier === 1) this.pushFar(n);
     }
+    for (const m of this.far.meshes) { m.count = this.far.k; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
     this.updateGames(dt, t);
   }
   apply(n) { n.p.group.position.set(n.x, n.y, n.z); n.p.group.rotation.y = n.yaw; }

@@ -1,7 +1,7 @@
 // NCR Simulator: boot, render loop, day cycle, lights, interactions and menus.
 import * as THREE from 'three';
 import { World } from './engine/world.js';
-import { buildTextures, buildMaterials, M, setAniso, pick, rnd } from './engine/look.js';
+import { buildTextures, buildMaterials, M, setAniso, pick, rnd, mergeSigns } from './engine/look.js';
 import { registerProtos } from './models/props.js';
 import { buildCampus, rooms, G, CY, GATE, ENTRANCE } from './map/mvn.js';
 import { buildSurroundings, ROAD } from './map/surroundings.js';
@@ -88,8 +88,8 @@ function applyQuality() {
   camera.far = q === 'low' ? 340 : 1400; camera.updateProjectionMatrix();
   sky.scale.setScalar(Math.min(1, camera.far * 0.9 / 1000)); stars.scale.copy(sky.scale);
   scene.fog.far = q === 'low' ? 320 : 760;
-  if (world) { world.treeFar = q === 'low' ? 260 : 520; world.treeLod = q === 'high' ? 220 : q === 'low' ? 75 : 140; }
-  if (people) people.detailDist = q === 'low' ? 10 : 26;
+  if (world) { world.treeFar = q === 'low' ? 260 : 520; world.treeLod = q === 'high' ? 220 : q === 'low' ? 60 : 65; }
+  if (people) Object.assign(people, q === 'low' ? { detailDist: 4, lodDist: 9, visDist: 55 } : q === 'high' ? { detailDist: 26, lodDist: 50, visDist: 100 } : { detailDist: 10, lodDist: 26, visDist: 80 });
   if (backdrop) backdrop.hills.visible = q !== 'low';   // past the Low camera's far plane anyway
   resize();
 }
@@ -119,6 +119,7 @@ async function boot() {
   places.buildCore(['mvn']);
   await step('Laying Surajkund Road, the neighbours and the Aravalli scrub');
   places.buildCore(['sector43']);
+  mergeSigns(scene);   // signs of the hand-built places: a few draw calls instead of hundreds
   world.mapLabels = PLACES.flatMap(m => m.labels || []);
   backdrop = new Backdrop(world, scene);
   // fan blades as one instanced mesh, spun every frame
@@ -404,7 +405,7 @@ function loop() {
     touch.update({ use: txt ? txt.split(' ')[0] : '', ask: n?.first && !n.ko ? (life.date === n ? 'Say bye' : 'Ask out') : '', skip: more.includes('Skip') });
   }
   const dots = [];
-  for (const n of people.list) if (n.p.group.visible && n.always && Math.abs(n.x - player.pos.x) < 120 && Math.abs(n.z - player.pos.z) < 120) dots.push({ x: n.x, z: n.z, c: '#4fc3f7' });
+  for (const n of people.list) if (n.active && n.always && Math.abs(n.x - player.pos.x) < 120 && Math.abs(n.z - player.pos.z) < 120) dots.push({ x: n.x, z: n.z, c: '#4fc3f7' });
   ui.minimap(player.pos.x, player.pos.z, player.yaw, player.camYaw, dots);
   // a teacher's voice while you sit in a class that is in session
   if (player.sitting) {
@@ -415,7 +416,7 @@ function loop() {
   const indoor = !!zn?.indoor;
   if (indoor !== lastIndoor) lastIndoor = indoor;
   let crowd = 0;
-  if (schoolOn) for (const n of people.list) { if (n.off || !n.p.group.visible) continue; const d = Math.abs(n.x - player.pos.x) + Math.abs(n.z - player.pos.z) + Math.abs(n.y - player.pos.y) * 3; if (d < 25) crowd += (25 - d) / 25; }
+  if (schoolOn) for (const n of people.list) { if (n.off || !n.active) continue; const d = Math.abs(n.x - player.pos.x) + Math.abs(n.z - player.pos.z) + Math.abs(n.y - player.pos.y) * 3; if (d < 25) crowd += (25 - d) / 25; }
   const nearFan = indoor && schoolOn ? 1 : 0;
   const P = world.pool, wd = P ? Math.hypot(player.pos.x - (P.x0 + P.x1) / 2, player.pos.z - (P.z0 + P.z1) / 2) - 10 : 99;
   audio.update(dt, { z: player.pos.z, indoor, crowd: Math.min(1.5, crowd / 6), fan: nearFan, water: Math.max(0, 1 - wd / 20), night: k.glow > 0.5, roof: player.pos.y > 15 });

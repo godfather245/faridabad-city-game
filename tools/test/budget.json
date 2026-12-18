@@ -11,20 +11,20 @@
  },
  "places": {
   "mvn": {
-   "calls": 1500,
-   "tris": 1000000,
-   "callsLow": 1500,
-   "trisLow": 800000,
+   "calls": 900,
+   "tris": 600000,
+   "callsLow": 780,
+   "trisLow": 450000,
    "colliders": 60000,
-   "note": "Legacy hand-built school. Numbers are today's measured baseline (worst of 8 views, Dec 2026): don't make it worse. Step 2 (performance pass) brings it under the default. People are legacy, so not counted here."
+   "note": "Legacy hand-built school. After the performance pass (task 1.1): worst of 8 views 800 calls / 516k tris Medium, 686 / 370k Low. People are legacy, so not counted here. Goal: the interim target in ROADMAP.md, then the default after the rebuild (7.1)."
   },
   "sector43": {
-   "calls": 1500,
-   "tris": 1000000,
-   "callsLow": 1500,
-   "trisLow": 800000,
+   "calls": 780,
+   "tris": 300000,
+   "callsLow": 700,
+   "trisLow": 250000,
    "colliders": 60000,
-   "note": "Legacy, next to MVN; same baseline as MVN."
+   "note": "Legacy, next to MVN. Measured after task 1.1: 668 calls / 207k Medium, 598 / 161k Low."
   }
  }
 }

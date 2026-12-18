@@ -1,6 +1,7 @@
 // Place streaming: the registry (src/places/index.js) lists every place. Core places are built
 // at boot and always stay; every other place is built when you come within its load distance
 // and dropped again when you are well past it, so the game stays light as the city grows.
+import { mergeSigns } from './look.js';
 import REG from '../places/index.js';
 import { distToRect } from './geo.js';
 import * as kit from '../kit/index.js';
@@ -19,7 +20,7 @@ export class Places {
     for (const id of order) {
       const m = placeById(id), fn = this.legacy[id];
       if (!m || !fn) throw new Error('core place without builder: ' + id);
-      this.w.begin(id); fn(this.w, this.scene); this.w.finalize();
+      this.w.begin(id, 128); fn(this.w, this.scene); this.w.finalize();
     }
     this.w.begin('core');
   }
@@ -36,7 +37,7 @@ export class Places {
       this.w.begin(id, 192);          // big merge cells: a society is a few dozen draw calls
       let out = {};
       try { out = mod.build({ w: this.w, scene: this.scene, data, place: m, kit }) || {}; }
-      finally { this.w.finalize(); this.w.begin('core'); }
+      finally { this.w.finalize(); mergeSigns(this.w.groups.get(id)); this.w.begin('core'); }
       this.out.set(id, out);
       this.loading.delete(id);
       m.buildMs = Math.round(performance.now() - t0);

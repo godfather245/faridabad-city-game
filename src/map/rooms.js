@@ -49,9 +49,10 @@ const NOTICES = [
   ['Inter-house Badminton', 'Trials in the courtyard after the last period. Bring your own racket. Shuttles provided.'],
   ['Lost and Found', 'One blue water bottle, one geometry box and a maroon blazer (size 36). Collect from the reception.'],
 ];
+const S = o => (o.userData.merge = true, o);   // static decoration: mergeSigns() folds these into few draw calls
 export function noticeBoard(w, scene, x, y, z, rot, n) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.1), M.notice);
-  m.position.set(x, y + 0.55, z); m.rotation.y = rot; scene.add(m);
+  m.position.set(x, y + 0.55, z); m.rotation.y = rot; scene.add(S(m));
   const [t, b] = NOTICES[n % NOTICES.length];
   w.item({ x: x + Math.sin(rot) * 0.8, y: y + 0.5, z: z + Math.cos(rot) * 0.8, r: 1.8, label: 'Read the notice board', kind: 'note', title: t, body: b });
 }
@@ -75,7 +76,7 @@ function washroom(w, scene, r, f, y) {
     const [ax, az] = f.P(0, v), [bx, bz] = f.P(1.5, v + 0.06); w.box(M.metal, Math.min(ax, bx), y, Math.min(az, bz), Math.max(ax, bx), y + 2.0, Math.max(az, bz), true);
   }
   for (let v = 1.0; v < f.V - 1.5; v += 0.9) { const [x, z] = f.P(f.U - 0.35, v); w.box(M.white, x - 0.3, y + 0.8, z - 0.3, x + 0.3, y + 0.9, z + 0.3); }
-  const [mx, mz] = f.P(f.U - 0.12, f.V / 2); const mir = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(1, f.V - 3), 1), new THREE.MeshPhongMaterial({ color: 0xbfd7e6, shininess: 120, specular: 0xffffff })); mir.position.set(mx, y + 1.6, mz); mir.rotation.y = f.yaw; scene.add(mir);
+  const [mx, mz] = f.P(f.U - 0.12, f.V / 2); const mir = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(1, f.V - 3), 1), new THREE.MeshPhongMaterial({ color: 0xbfd7e6, shininess: 120, specular: 0xffffff })); mir.position.set(mx, y + 1.6, mz); mir.rotation.y = f.yaw; scene.add(S(mir));
   w.item({ ...xz(f.P(f.U - 0.9, f.V / 2)), y: y + 1, r: 1.6, label: 'Wash your face', kind: 'water' });
   w.lights.push({ x: (r.x0 + r.x1) / 2, y: y + FH - SL - 0.1, z: (r.z0 + r.z1) / 2 });
 }
@@ -113,20 +114,20 @@ function boardWall(w, scene, r, f, y, kind = 'white') {
   // whiteboard centred on the board wall, smart board to one side, clock above
   const [cx, cz] = f.P(0.17, f.V / 2);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.25), M.whiteboard);
-  m.position.set(cx, y + 1.65, cz); m.rotation.y = f.yaw + Math.PI; scene.add(m);
+  m.position.set(cx, y + 1.65, cz); m.rotation.y = f.yaw + Math.PI; scene.add(S(m));
   boards.push({ x: cx, y: y + 1.65, z: cz, rot: f.yaw + Math.PI, room: r });
   const [gx, gz] = f.P(0.18, f.V * 0.84);
   const g = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.85), M.greenScreen);
-  g.position.set(gx, y + 1.9, gz); g.rotation.y = f.yaw + Math.PI; scene.add(g);
+  g.position.set(gx, y + 1.9, gz); g.rotation.y = f.yaw + Math.PI; scene.add(S(g));
   const [kx, kz] = f.P(0.17, f.V / 2);
   const clk = new THREE.Mesh(new THREE.CircleGeometry(0.17, 20), new THREE.MeshBasicMaterial({ color: 0x1f4fa0 }));
-  clk.position.set(kx, y + 2.75, kz); clk.rotation.y = f.yaw + Math.PI; scene.add(clk);
+  clk.position.set(kx, y + 2.75, kz); clk.rotation.y = f.yaw + Math.PI; scene.add(S(clk));
   const face = new THREE.Mesh(new THREE.CircleGeometry(0.14, 20), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-  face.position.copy(clk.position); face.rotation.copy(clk.rotation); face.translateZ(0.005); scene.add(face);
+  face.position.copy(clk.position); face.rotation.copy(clk.rotation); face.translateZ(0.005); scene.add(S(face));
   const [px, pz] = f.P(f.U * 0.42, f.V / 2); w.place('projector', px, y + FH - SL, pz, f.yaw);
   // notice board on the back wall
   const [nx, nz] = f.P(f.U - 0.16, f.V / 2);
-  const nb = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.1), M.notice); nb.position.set(nx, y + 1.7, nz); nb.rotation.y = f.yaw; scene.add(nb);
+  const nb = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.1), M.notice); nb.position.set(nx, y + 1.7, nz); nb.rotation.y = f.yaw; scene.add(S(nb));
 }
 const deskRows = (f, u0, du) => { const out = []; for (let u = u0; u <= f.U - 1.0; u += du) out.push(u); return out; };
 
@@ -153,7 +154,7 @@ const TYPES = {
     w.box(M.woodDark, Math.min(sx0, sx1), y, Math.min(sz0, sz1), Math.max(sx0, sx1), y + 0.7, Math.max(sz0, sz1), true);
     w.floor(Math.min(sx0, sx1), Math.min(sz0, sz1), Math.max(sx0, sx1), Math.max(sz0, sz1), y + 0.7);
     const [cx, cz] = f.P(0.14, f.V / 2);
-    const cur = new THREE.Mesh(new THREE.PlaneGeometry(f.V - 1, 3), new THREE.MeshLambertMaterial({ color: 0x7a1f2b })); cur.position.set(cx, y + 2.2, cz); cur.rotation.y = f.yaw + Math.PI; scene.add(cur);
+    const cur = new THREE.Mesh(new THREE.PlaneGeometry(f.V - 1, 3), new THREE.MeshLambertMaterial({ color: 0x7a1f2b })); cur.position.set(cx, y + 2.2, cz); cur.rotation.y = f.yaw + Math.PI; scene.add(S(cur));
     const s = sign('AUDITORIUM', { w: 4, h: 0.6, bg: '#5b3a26', fg: '#ffd27a', sub: 'सभागार' }); s.position.copy(cur.position); s.position.y = y + 3.35; s.rotation.y = cur.rotation.y; s.translateZ(0.02); scene.add(s);
     r.desks = [];
     for (let u = 5; u < f.U - 1; u += 1.1) for (let v = 1.2; v < f.V - 1; v += 0.62) { if (Math.abs(v - f.V / 2) < 0.7) continue; const [x, z] = f.P(u, v); w.place('chair', x, y, z, f.yaw + Math.PI); r.desks.push({ x, z, yaw: f.yaw, y, chair: true }); }
@@ -162,7 +163,7 @@ const TYPES = {
   activity(w, scene, r, f, y) {
     // open hall: mirrors along one wall, yoga mats, a speaker
     const [mx, mz] = f.P(0.14, f.V / 2);
-    const mir = new THREE.Mesh(new THREE.PlaneGeometry(f.V - 2, 2), new THREE.MeshPhongMaterial({ color: 0xcfe3ef, shininess: 120, specular: 0xffffff })); mir.position.set(mx, y + 1.4, mz); mir.rotation.y = f.yaw + Math.PI; scene.add(mir);
+    const mir = new THREE.Mesh(new THREE.PlaneGeometry(f.V - 2, 2), new THREE.MeshPhongMaterial({ color: 0xcfe3ef, shininess: 120, specular: 0xffffff })); mir.position.set(mx, y + 1.4, mz); mir.rotation.y = f.yaw + Math.PI; scene.add(S(mir));
     for (let u = 3; u < f.U - 2; u += 2.2) for (let v = 2; v < f.V - 1.5; v += 1.6) { const [x, z] = f.P(u, v); w.box(pick([M.blue, M.red, M.green, M.orange]), x - 0.3, y, z - 0.3, x + 0.3, y + 0.02, z + 0.3); }
     const s = sign('Dance & Yoga', { w: 2.6, h: 0.45, bg: '#7a1f2b', fg: '#fff' }); s.position.set(mx, y + 2.7, mz); s.rotation.y = f.yaw + Math.PI; s.translateZ(0.02); scene.add(s);
   },
@@ -240,7 +241,7 @@ const TYPES = {
   art(w, scene, r, f, y) {
     for (let u = 2.5; u < f.U - 1; u += 2.2) for (const v of [2, f.V - 2]) { const [x, z] = f.P(u, v); w.place('easel', x, y, z, f.yaw + Math.PI); col(w, f, u - 0.3, u + 0.3, v - 0.45, v + 0.45, y, 1.6); }
     const pal = [0xe76f51, 0x2a9d8f, 0xe9c46a, 0x264653, 0xf4a261, 0x8ab17d, 0xb5838d];
-    for (let i = 0; i < 6; i++) { const [x, z] = f.P(1.5 + i * 1.3, 0.13); const p = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.7), new THREE.MeshLambertMaterial({ color: pal[i % pal.length] })); p.position.set(x, y + 1.9, z); p.rotation.y = f.yaw - Math.PI / 2 - (r.board === 'w' || r.board === 'e' ? 0 : 0); p.lookAt(...f.P(1.5 + i * 1.3, 2).flatMap((q, k) => k ? [q] : [q, y + 1.9])); scene.add(p); }
+    for (let i = 0; i < 6; i++) { const [x, z] = f.P(1.5 + i * 1.3, 0.13); const p = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.7), new THREE.MeshLambertMaterial({ color: pal[i % pal.length] })); p.position.set(x, y + 1.9, z); p.rotation.y = f.yaw - Math.PI / 2 - (r.board === 'w' || r.board === 'e' ? 0 : 0); p.lookAt(...f.P(1.5 + i * 1.3, 2).flatMap((q, k) => k ? [q] : [q, y + 1.9])); scene.add(S(p)); }
     const [tx, tz] = f.P(1.2, f.V / 2); w.place('woodTable', tx, y, tz, f.yaw + Math.PI / 2); col(w, f, 0.7, 1.7, f.V / 2 - 1.2, f.V / 2 + 1.2, y, 0.8);
   },
   medical(w, scene, r, f, y) {

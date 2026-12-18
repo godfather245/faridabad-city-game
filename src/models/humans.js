@@ -37,6 +37,7 @@ export async function loadHumans(onStep) {
   H.male = prepBody(male.scene, skinM);
   H.female = prepBody(female.scene, skinF);
   hairNames.forEach((n, i) => { H.hair[n] = headLocal(hairG[i].scene); });
+  H.hairLod = {}; for (const n of hairNames) H.hairLod[n] = coarse(H.hair[n], 0.035);   // a few hundred triangles instead of thousands
   // how far each body's pelvis drops when seated (to put them on chairs) and how tall they stand
   for (const b of [H.male, H.female]) {
     b.sitPelvis = clipPelvisY(b, H.clips.sit);
@@ -95,6 +96,30 @@ function paintRegions(skel, g) {
 }
 
 // hair (and beards) are skinned to the head only, so turn them into plain meshes in the Head bone's space
+// Weld vertices that fall in the same small cell and drop the triangles that collapse: a quick,
+// crude simplification that is plenty for hair seen from more than a few metres away.
+function coarse(g, cell) {
+  const pos = g.attributes.position, uv = g.attributes.uv, idx = g.index, n = idx ? idx.count : pos.count;
+  const map = new Map(), P = [], U = [], remap = new Int32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), key = Math.round(x / cell) + ',' + Math.round(y / cell) + ',' + Math.round(z / cell);
+    let j = map.get(key);
+    if (j === undefined) { j = P.length / 3; map.set(key, j); P.push(x, y, z); if (uv) U.push(uv.getX(i), uv.getY(i)); }
+    remap[i] = j;
+  }
+  const I = [];
+  for (let t = 0; t < n; t += 3) {
+    const a = remap[idx ? idx.getX(t) : t], b = remap[idx ? idx.getX(t + 1) : t + 1], c = remap[idx ? idx.getX(t + 2) : t + 2];
+    if (a !== b && b !== c && a !== c) I.push(a, b, c);
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  if (uv) out.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  out.setAttribute('region', new THREE.BufferAttribute(new Float32Array(P.length / 3).fill(R.HAIR), 1));
+  out.setIndex(I); out.computeVertexNormals();
+  return out;
+}
+
 function headLocal(scene) {
   let m; scene.traverse(o => { if (o.isSkinnedMesh) m = o; });
   const i = m.skeleton.bones.findIndex(b => b.name === 'Head');
@@ -257,9 +282,11 @@ export function makeHuman(o = {}) {
   // hair: girls get long hair or buns, boys a short cut; some men a beard
   const hairKey = o.hairStyle ?? (girl ? (o.long === false ? 'buns' : (o.long || Math.random() < 0.6) ? 'long' : 'buns') : (o.style === 'guard' || Math.random() < 0.35 ? 'buzzed' : 'simpleparted'));
   const head = skel.bones.find(x => x.name === 'Head');
-  const hm = new THREE.Mesh(H.hair[o.cap ? 'buzzed' : hairKey], o.cap ? flat(o.cap) : hairMaterial(fit.hair)); hm.name = 'hairMesh'; hm.castShadow = true; head.add(hm);
+  let beard = null;
+  const hk = o.cap ? 'buzzed' : hairKey;
+  const hm = new THREE.Mesh(H.hair[hk], o.cap ? flat(o.cap) : hairMaterial(fit.hair)); hm.name = 'hairMesh'; hm.castShadow = true; head.add(hm);
   if (o.cap) hm.scale.setScalar(1.06);
-  if (!girl && (o.beard ?? ((o.style === 'teacher' || o.style === 'casual' || o.style === 'guard') && Math.random() < 0.35))) { const bd = new THREE.Mesh(H.hair.beard, hairMaterial(fit.hair)); bd.name = 'beardMesh'; head.add(bd); }
+  if (!girl && (o.beard ?? ((o.style === 'teacher' || o.style === 'casual' || o.style === 'guard') && Math.random() < 0.35))) { beard = new THREE.Mesh(H.hair.beard, hairMaterial(fit.hair)); beard.name = 'beardMesh'; head.add(beard); }
   if (fit.skirt) { const sk = makeSkirt(b, fit.skirt, body.material); sk.castShadow = true; body.parent.add(sk); sk.bind(skel, body.bindMatrix); }
   // accessories, positioned on the rest-pose body
   const chestY = b.neckY - 0.18, backZ = b.waist.z0 - 0.02, frontZ = b.waist.z1 + 0.035;
@@ -297,7 +324,9 @@ export function makeHuman(o = {}) {
     act(name, ts = 1) { once = { name, t: H.clips[name].duration / ts }; play(name, 0.1, ts); return once.t; },
     get busy() { return !!once; },
     // full detail near the camera, the simplified body further away
-    detail(near) { if (!lod || near === this._near) return; this._near = near; body.visible = near; lod.visible = !near; eyes.visible = brows.visible = near; },
+    detail(near) { if (!lod || near === this._near) return; this._near = near; body.visible = near; lod.visible = !near; eyes.visible = brows.visible = near; hm.geometry = (near ? H.hair : H.hairLod)[hk]; if (beard) beard.visible = near; },
+    // colours and height for the cheap block figure drawn at a distance
+    look: { shirt: o.blazer ?? o.shirt ?? 0xf3efe6, low: (o.style === 'saree' || o.style === 'kurta') ? (o.shirt ?? 0xf3efe6) : (o.pants ?? 0x5a3b2a), skin: o.skin ?? 0xb47a52, hair: o.hair ?? 0x1a1410, height: target },
     animate(dt, speed = 0) {
       const pose = this.pose;
       inner.position.y = 0;

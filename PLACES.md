@@ -23,7 +23,7 @@ Every place on the map, how it was built and how true to life it is. One entry p
 - Sources: OpenStreetMap and Overture outlines for the senior wing, reception block, junior wing and plot; satellite imagery traced for grounds, pool and parking; the user's photos for colours, the palm avenue, reception and courtyard.
 - Still approximate: the road-to-reception approach (real one is parking, then a diagonal walk to a gate, then straight, reception on the right); the junior wing is closed; room layouts inside are from memory.
 - Enterable: reception, Principal and VP offices, the whole senior wing (classrooms, labs, library, canteen, roof).
-- Numbers (Dec 2026, worst of 8 views): Medium 1283 calls / 957k tris · Low 1206 / 710k. Over the default budget; step 2 (performance pass) and step 3 (rebuild through the pipeline) bring it under. `src/places/mvn/data.js` is the pipeline's starting point for that rebuild.
+- Numbers (Dec 2026, worst of 8 views): Medium 800 calls / 516k tris · Low 686 / 370k (after task 1.1; before it 1283 / 957k and 1206 / 710k). Still over the default budget; task 1.2 and the rebuild (7.1) bring it under. `src/places/mvn/data.js` is the pipeline's starting point for that rebuild.
 
 ## Sector 43 surroundings (`sector43`)
 - Where: around MVN · Surajkund Road, side roads, about 140 neighbouring buildings

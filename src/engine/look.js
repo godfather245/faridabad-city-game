@@ -1,5 +1,6 @@
 // Procedural textures and the shared material library.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 let seed = 1337;
 export const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -205,6 +206,7 @@ export function buildMaterials() {
   M.books = lam({ color: 0xffffff, map: T.books }, [1.2, 1.2]);
   M.tube = new THREE.MeshBasicMaterial({ color: 0xfdfcf4 }); M.tube.userData.cast = false;
   M.lampGlow = new THREE.MeshBasicMaterial({ color: 0xffe2a0 }); M.lampGlow.userData.cast = false;
+  M.lampGlow.userData.unique = true;   // its colour changes at night: never merged with look-alikes
   M.water = new THREE.MeshPhongMaterial({ color: 0xffffff, map: T.water, transparent: true, opacity: .82, shininess: 120, specular: 0xffffff });
   M.water.userData.tile = [4, 4]; M.water.userData.cast = false;
   M.poolTile = lam({ color: 0x7fd3e0 });
@@ -261,8 +263,49 @@ export function sign(text, { w = 2, h = 0.5, bg = '#7a1f2b', fg = '#ffffff', wei
     while (g.measureText(sub).width > c.width * (1 - pad * 2) && s2 > 8) { s2 *= .92; g.font = `500 ${s2}px ${fontStack}`; }
     g.fillText(sub, x, c.height * .74);
   } else g.fillText(text, x, c.height * .53);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
-  const m = new THREE.MeshBasicMaterial({ map: t, transparent, toneMapped: false });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+  // every sign is drawn into a shared atlas page, so signs share a few materials and mergeSigns() can
+  // turn hundreds of them into a handful of draw calls
+  const slot = atlasSlot(c.width, c.height, transparent);
+  slot.page.ctx.drawImage(c, slot.x, slot.y); slot.page.tex.needsUpdate = true;
+  const geo = new THREE.PlaneGeometry(w, h), uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (slot.x + uv.getX(i) * c.width) / ATLAS, 1 - (slot.y + (1 - uv.getY(i)) * c.height) / ATLAS);
+  const mesh = new THREE.Mesh(geo, slot.page.mat);
+  mesh.userData.sign = true;
   return mesh;
+}
+
+const ATLAS = 2048, GAP = 8, pages = [];
+function atlasSlot(cw, ch, transparent) {
+  for (const pg of pages) {
+    if (pg.transparent !== transparent) continue;
+    if (pg.x + cw + GAP > ATLAS) { pg.y += pg.rowH + GAP; pg.x = 0; pg.rowH = 0; }      // next shelf
+    if (pg.y + ch + GAP > ATLAS) continue;
+    const slot = { page: pg, x: pg.x, y: pg.y }; pg.x += cw + GAP; pg.rowH = Math.max(pg.rowH, ch); return slot;
+  }
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = ATLAS;
+  const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
+  const pg = { transparent, canvas, ctx: canvas.getContext('2d'), tex, mat: new THREE.MeshBasicMaterial({ map: tex, transparent, toneMapped: false }), x: 0, y: 0, rowH: 0 };
+  pages.push(pg); return atlasSlot(cw, ch, transparent);
+}
+
+// Merge the signs that are direct children of each root (the scene or a place group) into one mesh per
+// atlas page and 64 m cell. Signs inside moving groups (a bus, a stall) are left alone.
+const msig = m => m.map ? m.uuid : [m.type, m.color && m.color.getHex(), m.shininess, m.opacity, m.transparent, m.side].join('|');
+export function mergeSigns(...roots) {
+  for (const root of roots) {
+    if (!root) continue;
+    const list = root.children.filter(o => o.isMesh && (o.userData.sign || o.userData.merge) && o.geometry.index), cells = new Map();
+    for (const o of list) {
+      o.updateWorldMatrix(true, false);
+      const e = o.matrixWorld.elements, k = msig(o.material) + ':' + Math.floor(e[12] / 64) + ',' + Math.floor(e[14] / 64);
+      let b = cells.get(k); if (!b) cells.set(k, b = { mat: o.material, geos: [] });
+      const g = o.geometry.clone(); for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal' && n !== 'uv') g.deleteAttribute(n);
+      b.geos.push(g.applyMatrix4(o.matrixWorld));
+      root.remove(o); o.geometry.dispose();
+    }
+    for (const b of cells.values()) {
+      const g = mergeGeometries(b.geos); b.geos.forEach(x => x.dispose()); if (!g) continue; g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, b.mat); m.matrixAutoUpdate = false; root.add(m);
+    }
+  }
 }

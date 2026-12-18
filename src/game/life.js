@@ -181,7 +181,7 @@ export class Life {
     // who is in front of me?
     const fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw); let best = null, bd = 1.45;
     for (const n of this.people.list) {
-      if (n.off || n.ko || !n.p.group.visible || Math.abs(n.y - pl.pos.y) > 1) continue;
+      if (n.off || n.ko || !n.active || Math.abs(n.y - pl.pos.y) > 1) continue;
       const dx = n.x - pl.pos.x, dz = n.z - pl.pos.z, d = Math.hypot(dx, dz);
       if (d < bd && (dx * fx + dz * fz) / (d || 1) > 0.45) { bd = d; best = n; }
     }
