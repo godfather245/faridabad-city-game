@@ -68,7 +68,7 @@ function auto(electric) {
   for (const s of [-1, 1]) wheels.push(wheel(g, -L / 2 + 0.5, 0.24, s * W / 2, 0.24, 0.14));
   wheels.push(wheel(g, L / 2 - 0.35, 0.24, 0, 0.24, 0.14));
   const d = makePerson({ gender: 'boy', style: 'casual', shirt: electric ? 0xd8c9a8 : 0x8a7a5a, pants: 0x3a3a3a });
-  d.pose = 'sit'; d.animate(0, 0); d.group.position.set(L / 2 - 0.85, 0.42, 0); d.group.rotation.y = Math.PI / 2; g.add(d.group);
+  d.pose = 'drive'; d.detail?.(false); d.animate(0, 0); d.group.position.set(L / 2 - 0.85, 0.42, 0); d.group.rotation.y = Math.PI / 2; g.add(d.group);
   return { g, wheels, L, W, max: rr(6.5, 9), kind: electric ? 'erick' : 'auto' };
 }
 function bike() {
@@ -79,9 +79,9 @@ function bike() {
   mesh(box(0.06, 0.12, 0.14, 0.7, 0.88, 0), MAT.head, g, false);
   wheels.push(wheel(g, 0.7, 0.3, 0, 0.3, 0.1)); wheels.push(wheel(g, -0.7, 0.3, 0, 0.3, 0.1));
   const r = makePerson({ gender: 'boy', style: 'casual', shirt: pick([0x2f4f6f, 0x7a2a2a, 0xdddddd, 0x3b5e2b]), pants: 0x2a2a3a });
-  r.pose = 'sit'; r.animate(0, 0); r.group.position.set(-0.15, 0.4, 0); r.group.rotation.y = Math.PI / 2; g.add(r.group);
+  r.pose = 'drive'; r.detail?.(false); r.animate(0, 0); r.group.position.set(-0.15, 0.4, 0); r.group.rotation.y = Math.PI / 2; g.add(r.group);
   if (r.head) { const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), lam(pick([0x111111, 0xb71c1c, 0xeeeeee]))); helmet.position.set(0, 0.2, 0); r.head.add(helmet); }
-  if (rnd() < 0.35) { const p = makePerson({ gender: rnd() < 0.5 ? 'girl' : 'boy', style: 'casual', long: true }); p.pose = 'sit'; p.animate(0, 0); p.group.position.set(-0.55, 0.42, 0); p.group.rotation.y = Math.PI / 2; g.add(p.group); }
+  if (rnd() < 0.35) { const p = makePerson({ gender: rnd() < 0.5 ? 'girl' : 'boy', style: 'casual', long: true }); p.pose = 'sit'; p.detail?.(false); p.animate(0, 0); p.group.position.set(-0.55, 0.42, 0); p.group.rotation.y = Math.PI / 2; g.add(p.group); }
   return { g, wheels, L, W, max: rr(10, 15), kind: 'bike' };
 }
 

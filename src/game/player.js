@@ -104,9 +104,9 @@ export class Player {
       const stride = this.speed > 3.6 ? 1.6 : 1.25;
       if (this.steps > stride) { this.steps = 0; this.onStep?.(this.speed > 3.6); }
     }
-    this.person.pose = this.swimming ? 'swim' : 'walk';
+    this.person.pose = this.swimming ? 'swim' : this.grounded ? 'walk' : 'air';
     this.person.animate(dt, this.grounded || this.swimming ? this.speed : 0);
-    if (!this.grounded && !this.swimming) { this.person.legs[0].rotation.x = -0.5; this.person.legs[1].rotation.x = 0.3; }
+    if (!this.grounded && !this.swimming && !this.person.human) { this.person.legs[0].rotation.x = -0.5; this.person.legs[1].rotation.x = 0.3; }
     this.place();
     this.updateCamera(dt);
   }

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makePerson, randomStudent, randomAdult, SKIN, HAIR } from '../models/people.js';
+import { HUMANS, bakePose, crowdMaterial, skinTintOf } from '../models/humans.js';
 import { rooms, CY, yF, G, NF, GATE, ENTRANCE } from '../map/mvn.js';
 import { ROAD } from '../map/surroundings.js';
 import { rnd, rr, pick } from '../engine/look.js';
@@ -134,29 +135,50 @@ export class People {
     const head = new THREE.SphereGeometry(0.14, 8, 6).scale(0.95, 1.08, 1).translate(0, 1.32, -0.02);
     const hair = new THREE.SphereGeometry(0.15, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.36, -0.03);
     const legs = mergeGeometries([B(0.15, 0.15, 0.5, -0.1, 0.5, 0.2), B(0.15, 0.15, 0.5, 0.1, 0.5, 0.2), B(0.15, 0.45, 0.15, -0.1, 0.25, 0.45), B(0.15, 0.45, 0.15, 0.1, 0.25, 0.45)]);
-    // one set of instanced parts per 32 m cell and storey, so far-away classes are skipped
-    const groups = new Map();
-    for (const d of seats) { const k = Math.floor(d.x / 32) + ',' + Math.floor(d.z / 32) + ',' + Math.floor((d.y + 0.5) / 4); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
-    this.seatedParts = [];
-    const col = new THREE.Color();
-    for (const [k, list] of groups) {
-      const [gx, gz, gy] = k.split(',').map(Number);
-      const parts = [torso, head, hair, legs].map(g => { const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: 0xffffff }), list.length); m.castShadow = false; return m; });
+    // per room: cheap block figures from a distance, real (baked, instanced) students when you are in or at the door
+    const byRoom = new Map();
+    for (const d of seats) { const r = d.room || this.roomAt(d.x, d.y, d.z); if (!byRoom.has(r)) byRoom.set(r, []); byRoom.get(r).push(d); }
+    this.roomCrowds = [];
+    const col = new THREE.Color(), H = HUMANS;
+    const variants = H ? [
+      { girl: false, hair: 'simpleparted' }, { girl: false, hair: 'buzzed' }, { girl: true, hair: 'long', skirt: 1 }, { girl: true, hair: 'buns', skirt: 1 },
+    ].map(v => { const b = bakePose(v.girl ? 'girl' : 'boy', 'sit', 0.6, v.hair, v.skirt, true); return { ...v, ...b, mat: crowdMaterial(b.skinTex), pelvis: (v.girl ? H.female : H.male).sitPelvis }; }) : [];
+    for (const [r, list] of byRoom) {
+      if (!r) continue;
+      const far = [torso, head, hair, legs].map(g => { const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: 0xffffff }), list.length); m.castShadow = false; m.visible = false; return m; });
       list.forEach((d, i) => {
         _m.compose(_p.set(d.x, d.y + (d.stool ? 0.2 : d.chair ? 0.02 : 0), d.z), _q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), d.yaw), _s);
-        for (const pm of parts) pm.setMatrixAt(i, _m);
-        parts[0].setColorAt(i, col.set(pick([0xf4f1ea, 0xeadcc8, 0xf4f1ea, 0x5a2a1f])));
-        parts[1].setColorAt(i, col.set(pick(SKIN)));
-        parts[2].setColorAt(i, col.set(pick(HAIR)));
-        parts[3].setColorAt(i, col.set(0x5a3626));
+        for (const pm of far) pm.setMatrixAt(i, _m);
+        d.look = { shirt: pick([0xf4f1ea, 0xeadcc8, 0xf4f1ea]), skin: pick(SKIN), hair: pick(HAIR), v: Math.floor(rnd() * variants.length) };
+        far[0].setColorAt(i, col.set(d.look.shirt)); far[1].setColorAt(i, col.set(d.look.skin)); far[2].setColorAt(i, col.set(d.look.hair)); far[3].setColorAt(i, col.set(0x5a3626));
       });
-      for (const pm of parts) { pm.computeBoundingSphere(); this.scene.add(pm); const l = { o: pm, x: (gx + 0.5) * 32, z: (gz + 0.5) * 32, y: gy * 4 + 1, far: 42, storey: true }; this.w.lodList.push(l); this.seatedParts.push(l); }
+      for (const pm of far) { pm.computeBoundingSphere(); this.scene.add(pm); }
+      const near = [];
+      variants.forEach((v, vi) => {
+        const mine = list.filter(d => d.look.v === vi); if (!mine.length) return;
+        const g = new THREE.BufferGeometry();
+        for (const k of Object.keys(v.geometry.attributes)) g.setAttribute(k, v.geometry.attributes[k]);
+        g.setIndex(v.geometry.index);
+        const A = n => new Float32Array(n * 3), sk = A(mine.length), sh = A(mine.length), lo = A(mine.length), ca = A(mine.length), ha = A(mine.length);
+        const im = new THREE.InstancedMesh(g, v.mat, mine.length); im.castShadow = false; im.visible = false;
+        const sc = (v.girl ? 1.6 : 1.71) / v.height;
+        mine.forEach((d, i) => {
+          _m.compose(_p.set(d.x, d.y + (d.stool ? 0.2 : 0) + 0.52 - v.pelvis * sc, d.z), _q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), d.yaw), new THREE.Vector3(sc, sc, sc));
+          im.setMatrixAt(i, _m);
+          skinTintOf(d.look.skin).toArray(sk, i * 3); col.set(d.look.shirt).toArray(sh, i * 3); col.set(0x5a3626).toArray(lo, i * 3);
+          if (v.skirt) ca.fill(-1, i * 3, i * 3 + 3); else col.set(0x5a3626).toArray(ca, i * 3);
+          col.set(d.look.hair).toArray(ha, i * 3);
+        });
+        for (const [k, arr] of [['iSkin', sk], ['iShirt', sh], ['iLow', lo], ['iCalf', ca], ['iHair', ha]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(arr, 3));
+        im.computeBoundingSphere(); this.scene.add(im); near.push(im);
+      });
+      this.roomCrowds.push({ r, far, near, cx: (r.x0 + r.x1) / 2, cz: (r.z0 + r.z1) / 2, state: -1 });
     }
     // free seats become things the player can sit on
     for (const r of rooms) if (r.desks) for (const d of r.desks) if (d.free) this.w.item({ x: d.x, y: d.y + 0.6, z: d.z, r: 0.9, label: 'Sit down', kind: 'sit', seat: { x: d.x, y: d.y + (d.stool ? 0.2 : 0), z: d.z, yaw: d.yaw } });
   }
   setSchoolHours(on) {
-    for (const l of this.seatedParts) { l.hidden = !on; l.o.visible = on; }
+    for (const c of this.roomCrowds) c.state = -1;
     for (const n of this.list) if (n.school && !n.always) { n.off = !on; if (!on) n.p.group.visible = false; }
     for (const s of this.shuttles) s.sh.visible = on;
     this.football.mesh.visible = on;
@@ -174,14 +196,27 @@ export class People {
     n.talkT = 4.5; n.faceYaw = Math.atan2(px - n.x, pz - n.z);
     return pick(n.lines);
   }
+  roomAt(x, y, z) { return rooms.find(r => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 && Math.abs(y - r.y) < 1.5); }
+  updateCrowds(px, py, pz) {
+    for (const c of this.roomCrowds) {
+      const r = c.r, dy = Math.abs(py - r.y);
+      const inside = this.schoolOn !== false && dy < 2.6 && px > r.x0 - 4 && px < r.x1 + 4 && pz > r.z0 - 4 && pz < r.z1 + 4;
+      const st = this.schoolOn === false ? 0 : inside && c.near.length ? 2 : (dy < 5.5 && Math.abs(c.cx - px) + Math.abs(c.cz - pz) < 70) ? 1 : 0;
+      if (st === c.state) continue; c.state = st;
+      for (const m of c.far) m.visible = st === 1;
+      for (const m of c.near) m.visible = st === 2;
+    }
+  }
   update(dt, t, player) {
     const px = player.pos.x, pz = player.pos.z, py = player.pos.y;
+    this.updateCrowds(px, py, pz);
     for (const n of this.list) {
       if (n.off) continue;
       const dist = Math.abs(n.x - px) + Math.abs(n.z - pz), dy = Math.abs(n.y - py);
       // draw only people near the player (and on nearby floors)
       const vis = dist < 85 && !(dy > 6 && dist > 20);
       n.p.group.visible = vis;
+      if (vis && n.p.detail) n.p.detail(dist < 26);
       const sh = vis && dist < 40;
       if (sh !== n.sh) { n.sh = sh; n.p.group.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
       const far = !vis || dist > 60;

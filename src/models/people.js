@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { pick, rr, rnd } from '../engine/look.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { HUMANS, makeHuman } from './humans.js';
 
 const box = new THREE.BoxGeometry(1, 1, 1);
 const sph = new THREE.SphereGeometry(1, 10, 7);
@@ -30,6 +31,7 @@ function bake(root) {
 
 // opts: { gender, shirt, pants, shoes, skin, hair, style:'uniform'|'casual'|'teacher'|'guard'|'saree'|'kurta'|'swim', backpack, scale, blazer }
 export function makePerson(o = {}) {
+  if (HUMANS && !o.boxy) return makeHuman(o);
   const girl = o.gender === 'girl';
   const skin = o.skin ?? pick(SKIN), hair = o.hair ?? pick(HAIR);
   const shirt = o.shirt ?? 0xf3efe6, pants = o.pants ?? 0x5a3b2a, shoes = o.shoes ?? 0x1a1a1a;

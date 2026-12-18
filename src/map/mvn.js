@@ -491,6 +491,8 @@ export function lineWall(w, mat, ax, az, bx, bz, h, t, gaps = [], cap = M.taupe)
     for (let d = s; d <= e + 0.01; d += 4) { const x = ax + ux * d, z = az + uz * d; w.geo(mat, new THREE.BoxGeometry(0.55, h + 0.35, 0.55), new THREE.Matrix4().makeRotationY(ang).setPosition(x, (h + 0.35) / 2, z)); }
   }
 }
+// the pool (x0, z0, x1, z1), traced from imagery
+export const POOL = [8.6, -74.6, 30.5, -64.2];
 // distance along the west wall where the main gate sits
 const WEST = [SITE[4], SITE[0]];
 export const GATE = (() => { const [a, b] = WEST, t = (ENTRANCE.z - a[1]) / (b[1] - a[1]); return { x: a[0] + (b[0] - a[0]) * t, z: ENTRANCE.z, t, L: Math.hypot(b[0] - a[0], b[1] - a[1]) }; })();
@@ -498,6 +500,8 @@ export const GATE = (() => { const [a, b] = WEST, t = (ENTRANCE.z - a[1]) / (b[1
 function grounds(w, scene) {
   // campus lawn and boundary wall along the real plot outline, with the main gate on the main-road side
   const shape = new THREE.Shape(SITE.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const [qx0, qz0, qx1, qz1] = POOL; // the pool is a real hole in the lawn
+  shape.holes.push(new THREE.Path([new THREE.Vector2(qx0, -qz0), new THREE.Vector2(qx0, -qz1), new THREE.Vector2(qx1, -qz1), new THREE.Vector2(qx1, -qz0)]));
   const lawn = new THREE.ShapeGeometry(shape); lawn.rotateX(-Math.PI / 2); lawn.translate(0, 0.012, 0);
   const uv = lawn.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 4, uv.getY(i) / 4);
   w.geo(M.grass, lawn);
@@ -588,16 +592,17 @@ function grounds(w, scene) {
   // volleyball on sand next to the shed
   w.box(M.sand, 46, 0, 64, 64, 0.03, 66.5);
   // swimming pool in the north-east (real position), tiers and a changing block next to it
-  const px0 = 8.6, px1 = 30.5, pz0 = -74.6, pz1 = -64.2;
-  w.box(M.concrete, px0 - 3, 0, pz0 - 1.5, px1 + 3, 0.3, pz1 + 3); w.floor(px0 - 3, pz0 - 1.5, px1 + 3, pz1 + 3, 0.3);
+  const [px0, pz0, px1, pz1] = POOL;
+  // deck: four strips around the water so the pool stays open
+  for (const [a, b, c, d] of [[px0 - 3, pz0 - 1.5, px1 + 3, pz0], [px0 - 3, pz1, px1 + 3, pz1 + 3], [px0 - 3, pz0, px0, pz1], [px1, pz0, px1 + 3, pz1]]) { w.box(M.concrete, a, 0, b, c, 0.3, d); w.floor(a, b, c, d, 0.3); }
   w.hole(px0, pz0, px1, pz1); w.floor(px0, pz0, px1, pz1, -1.4);
   w.box(M.poolTile, px0, -1.6, pz0, px1, -1.4, pz1);
   w.box(M.poolTile, px0 - 0.1, -1.6, pz0 - 0.1, px1 + 0.1, 0.31, pz0); w.box(M.poolTile, px0 - 0.1, -1.6, pz1, px1 + 0.1, 0.31, pz1 + 0.1);
   w.box(M.poolTile, px0 - 0.1, -1.6, pz0, px0, 0.31, pz1); w.box(M.poolTile, px1, -1.6, pz0, px1 + 0.1, 0.31, pz1);
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(px1 - px0, pz1 - pz0), M.water); water.rotation.x = -Math.PI / 2; water.position.set((px0 + px1) / 2, 0.12, (pz0 + pz1) / 2); scene.add(water);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(px1 - px0, pz1 - pz0), M.water); water.rotation.x = -Math.PI / 2; water.position.set((px0 + px1) / 2, 0.2, (pz0 + pz1) / 2); scene.add(water);
   M.water.map.repeat.set((px1 - px0) / 4, (pz1 - pz0) / 4);
-  for (let i = 1; i < 5; i++) { const z = pz0 + (pz1 - pz0) * i / 5; w.box(M.red, px0, 0.1, z - 0.04, px1, 0.16, z + 0.04); }
-  w.pool = { x0: px0, x1: px1, z0: pz0, z1: pz1, y: 0.12 };
+  for (let i = 1; i < 5; i++) { const z = pz0 + (pz1 - pz0) * i / 5; w.box(M.red, px0, 0.17, z - 0.04, px1, 0.22, z + 0.04); }
+  w.pool = { x0: px0, x1: px1, z0: pz0, z1: pz1, y: 0.2 };
   for (let k = 0; k < 3; k++) { const h = 0.5 + k * 0.45, a = pz1 + 3 + k * 1.2; w.box(M.stone, px0, 0, a, px1, h, a + 1.2); w.floor(px0, a, px1, a + 1.2, h); }
   w.zone('Swimming Pool', 'Bina swimming cap entry nahi', px0 - 3, pz0 - 1.5, px1 + 3, pz1 + 6.6, -3, 8, { pri: 3 });
   w.map.push({ k: 'water', x0: px0, z0: pz0, x1: px1, z1: pz1 });

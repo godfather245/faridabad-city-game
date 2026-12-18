@@ -1,0 +1,8 @@
+Characters and animations
+
+Bodies, hair and the 29 animation clips in this folder come from Quaternius
+(https://quaternius.com): "Universal Base Characters" and "Universal Animation
+Library". Both are released under CC0 1.0 (public domain). They were repacked
+for the game with tools/pack_chars.py (unused data removed, a simplified body
+added for distant people, textures downscaled). Clothes are painted at runtime
+by src/models/humans.js.

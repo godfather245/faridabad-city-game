@@ -57,8 +57,10 @@ function dashes(path, every, on) {
 
 export function buildSurroundings(w, scene) {
   // ground: dry Aravalli scrub everywhere, the campus lawn is laid by mvn.js
-  const g = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), M.scrub); g.rotation.x = -Math.PI / 2; g.position.y = -0.03; g.receiveShadow = true;
-  M.scrub.map.repeat.set(2400 / 8, 2400 / 8); scene.add(g);
+  const gs = new THREE.Shape([new THREE.Vector2(-1200, -1200), new THREE.Vector2(1200, -1200), new THREE.Vector2(1200, 1200), new THREE.Vector2(-1200, 1200)]);
+  if (w.pool) { const P = w.pool; gs.holes.push(new THREE.Path([new THREE.Vector2(P.x0, -P.z0), new THREE.Vector2(P.x0, -P.z1), new THREE.Vector2(P.x1, -P.z1), new THREE.Vector2(P.x1, -P.z0)])); }
+  const g = new THREE.Mesh(new THREE.ShapeGeometry(gs), M.scrub); g.rotation.x = -Math.PI / 2; g.position.y = -0.03; g.receiveShadow = true;
+  M.scrub.map.repeat.set(1 / 8, 1 / 8); scene.add(g);
   mainRoad(w, scene);
   otherRoads(w, scene);
   neighbours(w, scene);

@@ -14,7 +14,7 @@ An open-world, third-person browser game set in Faridabad. It starts with the MV
 - Assembly ground, football and cricket field, basketball and volleyball courts, swimming pool (you can swim), junior play area
 - The junior wing (closed, modelled from outside)
 - Main road with cars, autos, e-rickshaws, bikes and buses that stop and honk; shops, chai stall, auto stand, housing societies and the Aravalli hills
-- About 300 people: students, teachers, staff and locals, who talk in Hinglish
+- About 300 rigged, animated people (students in uniform with ties, ID cards, skirts and backpacks; teachers in sarees and kurtas; staff and locals) who walk, jog, sit, swim and talk in Hinglish, plus full classes in session
 - Day and night cycle, school bells, procedural sound, minimap and full map
 
 ## Controls
@@ -29,4 +29,4 @@ Unofficial fan project, not affiliated with Modern Vidya Niketan. The layout is 
 ## Map data
 Roads and building footprints © OpenStreetMap contributors (ODbL) and Overture Maps Foundation (CDLA Permissive 2.0 / ODbL), converted to game coordinates in `src/map/data/area.js`. Satellite imagery was used only as a tracing reference; none ships with the game.
 
-three.js is MIT licensed (see `vendor/three/LICENSE`).
+three.js is MIT licensed (see `vendor/three/LICENSE`). Character bodies, hair and animations are by Quaternius, CC0 (see `assets/chars/CREDITS.txt`).

@@ -6,6 +6,7 @@ import { registerProtos } from './models/props.js';
 import { buildCampus, rooms, G, CY, GATE, ENTRANCE } from './map/mvn.js';
 import { buildSurroundings, ROAD, updateTrees } from './map/surroundings.js';
 import { Player } from './game/player.js';
+import { loadHumans } from './models/humans.js';
 import { People, LINES } from './game/npcs.js';
 import { Traffic } from './game/traffic.js';
 import { Audio } from './game/audio.js';
@@ -107,6 +108,8 @@ async function boot() {
   const fb = world.protos.get('fanBlades')[0];
   fanMesh = new THREE.InstancedMesh(fb.geo, fb.mat, world.fans.length); fanMesh.castShadow = false; scene.add(fanMesh);
   world.fans.forEach(f => f.a = rnd() * 6);
+  await step('Waking up the students');
+  try { await loadHumans(); } catch (e) { console.error('characters failed to load, using simple people', e); }
   await step('Filling classes with students');
   people = new People(world, scene);
   traffic = new Traffic(world, scene, audio);
