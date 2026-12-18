@@ -1,0 +1,13 @@
+{
+ "id": "sector43",
+ "name": "Surajkund Road · Sector 43",
+ "sub": "Aravali Hills · Faridabad",
+ "kind": "district",
+ "at": [28.44777, 77.28232],
+ "builder": "legacy",
+ "core": true,
+ "spawns": {"road": [-140, 0, 20, 0]},
+ "travel": [{"label": "Surajkund Road (MVN gate)", "at": [-112, 0.1, 6, 1.5708]}, {"label": "Sharma Tea Stall", "at": [-128, 0.1, 18, -1.5708]}],
+ "labels": [["Surajkund Road", -150, 20], ["Manav Rachna University", 60, -150], ["Aravali International", 20, 120]],
+ "notes": "Hand-built in src/map/surroundings.js from src/map/data/area.js (legacy format). Its roads are excluded from new places automatically."
+}

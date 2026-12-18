@@ -1,0 +1,30 @@
+{
+ "about": "Per-place limits checked by tools/test/place.mjs. calls/tris: worst view at Medium (laptop, 60 fps); callsLow/trisLow: at Low (phone, 30 fps). What you see includes neighbouring places, so a place next to a heavy one has less room.",
+ "default": {
+  "calls": 300,
+  "tris": 300000,
+  "callsLow": 150,
+  "trisLow": 120000,
+  "dataKB": 1500,
+  "colliders": 25000,
+  "people": 40
+ },
+ "places": {
+  "mvn": {
+   "calls": 1500,
+   "tris": 1000000,
+   "callsLow": 1500,
+   "trisLow": 800000,
+   "colliders": 60000,
+   "note": "Legacy hand-built school. Numbers are today's measured baseline (worst of 8 views, Dec 2026): don't make it worse. Step 2 (performance pass) brings it under the default. People are legacy, so not counted here."
+  },
+  "sector43": {
+   "calls": 1500,
+   "tris": 1000000,
+   "callsLow": 1500,
+   "trisLow": 800000,
+   "colliders": 60000,
+   "note": "Legacy, next to MVN; same baseline as MVN."
+  }
+ }
+}

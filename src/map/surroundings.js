@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { M, sign, rnd, rr, pick } from '../engine/look.js';
 import { Path } from '../engine/path.js';
+import { ribbon, dashes, trees as plantTrees } from '../kit/index.js';
+export { ribbon };
 import { BUILDINGS, ROADS, TREES } from './data/area.js';
 import { SITE, GATE } from './mvn.js';
 
@@ -28,45 +30,14 @@ function inPoly(poly, x, z) {
   return c;
 }
 
-// flat strip along a polyline between two signed offsets (left positive)
-export function ribbon(pts, o0, o1, y, mat) {
-  const pos = [], uv = [], idx = [];
-  let acc = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
-    let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
-    const lx = tz, lz = -tx;
-    if (i > 0) acc += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
-    const tu = mat.userData.tile ? mat.userData.tile[0] : 4;
-    pos.push(p[0] + lx * o0, y, p[1] + lz * o0, p[0] + lx * o1, y, p[1] + lz * o1);
-    uv.push(o0 / tu, acc / tu, o1 / tu, acc / tu);
-    if (i > 0) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  g.computeVertexNormals();
-  if (g.attributes.normal.getY(0) < 0) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } g.computeVertexNormals(); }
-  return g;
-}
-// cut a polyline into pieces of length `on`, every `every` metres
-function dashes(path, every, on) {
-  const out = [];
-  for (let s = 0; s < path.L - on; s += every) { const a = path.at(s), b = path.at(s + on); out.push([[a.x, a.z], [b.x, b.z]]); }
-  return out;
-}
-
 export function buildSurroundings(w, scene) {
-  // ground: dry Aravalli scrub everywhere, the campus lawn is laid by mvn.js
-  const gs = new THREE.Shape([new THREE.Vector2(-1200, -1200), new THREE.Vector2(1200, -1200), new THREE.Vector2(1200, 1200), new THREE.Vector2(-1200, 1200)]);
-  if (w.pool) { const P = w.pool; gs.holes.push(new THREE.Path([new THREE.Vector2(P.x0, -P.z0), new THREE.Vector2(P.x0, -P.z1), new THREE.Vector2(P.x1, -P.z1), new THREE.Vector2(P.x1, -P.z0)])); }
-  const g = new THREE.Mesh(new THREE.ShapeGeometry(gs), M.scrub); g.rotation.x = -Math.PI / 2; g.position.y = -0.03; g.receiveShadow = true;
-  M.scrub.map.repeat.set(1 / 8, 1 / 8); scene.add(g);
+  // the base ground is tiled by kit/backdrop.js; leave a hole where the pool basin is
+  if (w.pool) { const P = w.pool; w.groundHoles.push({ x0: P.x0, z0: P.z0, x1: P.x1, z1: P.z1 }); }
   mainRoad(w, scene);
   otherRoads(w, scene);
   neighbours(w, scene);
-  trees(w, scene);
+  plantTrees(w, TREES);
   roadside(w, scene);
-  hills(scene);
 }
 
 function mainRoad(w, scene) {
@@ -159,57 +130,6 @@ function neighbours(w, scene) {
   w.zone('Aravalli scrub forest', 'Faridabad', -600, -600, 600, 600, -5, 99, { pri: -3 });
 }
 
-// ---------------------------------------------------------------- trees: chunked instancing with distance culling
-function trees(w, scene) {
-  const trunkG = new THREE.CylinderGeometry(0.16, 0.24, 3.2, 5).translate(0, 1.6, 0);
-  const crown = [new THREE.IcosahedronGeometry(1.9, 0).scale(1.25, 0.8, 1.2).translate(0, 4.1, 0), new THREE.IcosahedronGeometry(1.4, 0).scale(1.1, 0.75, 1).translate(0.9, 4.9, 0.4), new THREE.IcosahedronGeometry(1.2, 0).scale(1, 0.7, 1.1).translate(-0.8, 4.6, -0.5)];
-  const leafG = mergeAll(crown);
-  // far version: one 8-triangle crown on a 3-sided trunk, swapped in past LOD metres
-  const farLeafG = mergeAll([new THREE.OctahedronGeometry(2.3, 0).scale(1.3, 0.95, 1.3).translate(0, 4.4, 0)]);
-  const farTrunkG = new THREE.CylinderGeometry(0.18, 0.26, 3.2, 3, 1, true).translate(0, 1.6, 0);
-  const leafMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
-  const trunkMat = M.trunk;
-  const CH = 64, chunks = new Map();
-  for (let i = 0; i < TREES.length; i += 3) {
-    const x = TREES[i], z = TREES[i + 1], s = TREES[i + 2];
-    const k = Math.floor(x / CH) + ',' + Math.floor(z / CH);
-    let c = chunks.get(k); if (!c) chunks.set(k, c = { list: [], cx: (Math.floor(x / CH) + 0.5) * CH, cz: (Math.floor(z / CH) + 0.5) * CH });
-    c.list.push([x, z, s]);
-    w.solid(x - 0.22, 0, z - 0.22, x + 0.22, 3, z + 0.22);
-  }
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-  const greens = [0x4d6b2e, 0x5a7a34, 0x667f3a, 0x546a2c, 0x6b7d3e, 0x7a8445, 0x48602a];
-  w.treeChunks = [];
-  for (const [, c] of chunks) {
-    const n = c.list.length;
-    const tr = new THREE.InstancedMesh(trunkG, trunkMat, n), lf = new THREE.InstancedMesh(leafG, leafMat, n);
-    const ftr = new THREE.InstancedMesh(farTrunkG, trunkMat, n), flf = new THREE.InstancedMesh(farLeafG, leafMat, n);
-    c.list.forEach(([x, z, s], i) => {
-      m.compose(v.set(x, 0, z), q.setFromAxisAngle(up, rnd() * 6.28), sc.set(s * rr(0.85, 1.15), s * rr(0.85, 1.2), s * rr(0.85, 1.15)));
-      tr.setMatrixAt(i, m); lf.setMatrixAt(i, m); ftr.setMatrixAt(i, m); flf.setMatrixAt(i, m);
-      col.set(pick(greens)).multiplyScalar(rr(0.85, 1.12)); lf.setColorAt(i, col); flf.setColorAt(i, col);
-    });
-    for (const im of [tr, lf, ftr, flf]) { im.computeBoundingSphere(); im.castShadow = false; im.receiveShadow = im === tr || im === lf; im.visible = false; scene.add(im); }
-    w.treeChunks.push({ cx: c.cx, cz: c.cz, near: [tr, lf], far: [ftr, flf] });
-  }
-}
-function mergeAll(geos) {
-  // tiny merge (no index) so this file does not need the utils import
-  let n = 0; const parts = geos.map(g => g.index ? g.toNonIndexed() : g); for (const g of parts) n += g.attributes.position.count;
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0;
-  for (const g of parts) { g.computeVertexNormals(); pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; }
-  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  return out;
-}
-export function updateTrees(w, p) {
-  if (!w.treeChunks) return;
-  for (const c of w.treeChunks) {
-    const d = Math.hypot(c.cx - p.x, c.cz - p.z), near = d < (w.treeLod || 150), vis = d < (w.treeFar || 420), sh = d < 70;
-    for (const im of c.near) { im.visible = near; im.castShadow = sh; }
-    for (const im of c.far) im.visible = vis && !near;
-  }
-}
-
 // ---------------------------------------------------------------- road side: autos at the gate, a chai stall across the road, a bus stop
 function roadside(w, scene) {
   const g = ROAD.at(ROAD.gateS);
@@ -238,19 +158,4 @@ function roadside(w, scene) {
   for (const x of [-1.9, 1.9]) bb(0.08, 2.6, 0.08, x, 1.3, 0.9, M.darkMetal);
   const bsn = sign('MVN Bus Stop', { w: 2, h: 0.35, bg: '#1f4f7a' }); bsn.position.set(0, 2.85, 0.2); bsn.rotation.y = Math.PI; bs.add(bsn);
   w.zone('Bus stop', 'Surajkund Road · MVN', b.x - 3, b.z - 3, b.x + 3, b.z + 3, -1, 4, { pri: 4 });
-}
-
-function hills(scene) {
-  // the Aravallis: low scrubby ridges beyond the forest, mostly to the south and east
-  const g = new THREE.PlaneGeometry(2400, 900, 96, 36), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), ridge = Math.max(0, y + 250) / 700;
-    const h = (Math.sin(x * 0.005) * 0.5 + Math.sin(x * 0.013 + 2) * 0.3 + Math.sin(x * 0.037 + y * 0.02) * 0.2 + 0.6) * 75 * ridge;
-    p.setZ(i, h + rr(0, 5) * ridge);
-  }
-  g.computeVertexNormals();
-  const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 60, uv.getY(i) * 22);
-  for (const [x, z, r] of [[0, 860, Math.PI], [860, 0, -Math.PI / 2], [-860, 0, Math.PI / 2], [0, -900, 0]]) {
-    const m = new THREE.Mesh(g, M.hill); m.rotation.x = -Math.PI / 2; m.rotation.z = r; m.position.set(x, -2, z); scene.add(m);
-  }
 }

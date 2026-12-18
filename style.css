@@ -27,7 +27,7 @@ body.fp #cross{display:block}
 
 /* map */
 #bigmap{position:fixed;inset:0;background:rgba(10,10,14,.8);display:grid;place-items:center;align-content:center;gap:8px}
-#bigmapCanvas{width:min(86vh,92vw);height:min(86vh,92vw);border-radius:14px}
+#bigmapCanvas{max-width:92vw;max-height:80vh;border-radius:14px}
 #bigmap p{margin:0}
 
 /* notice */

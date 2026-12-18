@@ -8,37 +8,65 @@ const ORDER = ['forest', 'field', 'grass', 'park', 'colony', 'soc', 'road', 'wat
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export class UI {
-  constructor(world) {
-    this.w = world;
+  constructor(world, places = []) {
+    this.w = world; this.places = places;
     this.subs = $('subs'); this.mini = $('minimap'); this.mctx = this.mini.getContext('2d');
     this.lastPlace = ''; this.lastPrompt = null; this.subQ = [];
-    this.buildMap();
+    this.S = 3;            // map pixels per metre
+    this.TILE = 256;       // metres per map tile; tiles are drawn on demand from every place's shapes
+    this.tiles = new Map();
   }
-  buildMap() {
-    const shapes = this.w.map;
+  // a place loaded or unloaded: redraw map tiles
+  invalidate() { this.tiles.clear(); }
+  bb(s) {
+    if (s._bb) return s._bb;
+    const pts = s.pts || s.line;
+    if (!pts) return (s._bb = [s.x0, s.z0, s.x1, s.z1]);
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-    for (const s of shapes) {
-      const pts = s.pts || s.line;
-      if (pts) for (const [x, z] of pts) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
-      else { x0 = Math.min(x0, s.x0); z0 = Math.min(z0, s.z0); x1 = Math.max(x1, s.x1); z1 = Math.max(z1, s.z1); }
-    }
-    x0 = Math.max(x0, -460); x1 = Math.min(x1, 460); z0 = Math.max(z0, -460); z1 = Math.min(z1, 460);
-    const S = this.S = 3; // pixels per metre
-    this.mb = { x0, z0, x1, z1 };
-    const c = this.mapCanvas = document.createElement('canvas'); c.width = Math.ceil((x1 - x0) * S); c.height = Math.ceil((z1 - z0) * S);
+    for (const [x, z] of pts) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
+    const pad = (s.wd || 0) / 2;
+    return (s._bb = [x0 - pad, z0 - pad, x1 + pad, z1 + pad]);
+  }
+  tile(i, j) {
+    const key = i + ',' + j; let c = this.tiles.get(key);
+    if (c) return c;
+    const T = this.TILE, S = this.S, x0 = i * T, z0 = j * T, x1 = x0 + T, z1 = z0 + T;
+    c = document.createElement('canvas'); c.width = c.height = T * S;
     const g = c.getContext('2d');
     g.fillStyle = '#a9a57c'; g.fillRect(0, 0, c.width, c.height);
     const X = x => (x - x0) * S, Z = z => (z - z0) * S;
-    const sorted = [...shapes].sort((a, b) => ORDER.indexOf(a.k) - ORDER.indexOf(b.k));
-    for (const s of sorted) {
+    const hit = b => b[2] > x0 && b[0] < x1 && b[3] > z0 && b[1] < z1;
+    // places that are not loaded right now: their outline and name, so the whole city shows
+    for (const m of this.places) {
+      if (!m.site || this.w.loaded.has(m.id)) continue;
+      g.fillStyle = COLORS.colony; g.strokeStyle = 'rgba(60,30,30,.5)'; g.lineWidth = 2;
+      g.beginPath(); m.site.forEach(([x, z], k) => k ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))); g.closePath(); g.fill(); g.stroke();
+    }
+    const shapes = this.w.map.filter(s => hit(this.bb(s))).sort((a, b) => ORDER.indexOf(a.k) - ORDER.indexOf(b.k));
+    for (const s of shapes) {
       g.fillStyle = g.strokeStyle = COLORS[s.k] || '#cccccc';
-      if (s.line) { g.lineWidth = s.wd * S; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); s.line.forEach(([x, z], i) => i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))); g.stroke(); continue; }
-      if (s.pts) { g.beginPath(); s.pts.forEach(([x, z], i) => i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))); g.closePath(); g.fill(); g.strokeStyle = 'rgba(60,30,30,.45)'; g.lineWidth = 1; g.stroke(); continue; }
+      if (s.line) { g.lineWidth = s.wd * S; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); s.line.forEach(([x, z], k) => k ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))); g.stroke(); continue; }
+      if (s.pts) { g.beginPath(); s.pts.forEach(([x, z], k) => k ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))); g.closePath(); g.fill(); g.strokeStyle = 'rgba(60,30,30,.45)'; g.lineWidth = 1; g.stroke(); continue; }
       g.fillRect(X(s.x0), Z(s.z0), (s.x1 - s.x0) * S, (s.z1 - s.z0) * S);
       if (s.k === 'bld' || s.k === 'bld2' || s.k === 'shop') { g.strokeStyle = 'rgba(60,30,30,.5)'; g.lineWidth = 1; g.strokeRect(X(s.x0), Z(s.z0), (s.x1 - s.x0) * S, (s.z1 - s.z0) * S); }
     }
+    // labels (drawn in every tile they reach, so they continue across tile edges)
     g.font = '600 22px Poppins, sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(30,20,20,.85)';
-    for (const [t, x, z] of this.w.mapLabels || []) g.fillText(t, X(x), Z(z));
+    for (const [t, x, z] of this.w.mapLabels || []) if (x > x0 - 90 && x < x1 + 90 && z > z0 - 20 && z < z1 + 20) g.fillText(t, X(x), Z(z));
+    for (const m of this.places) if (m.site && !this.w.loaded.has(m.id) && m.bounds) {
+      const cx = (m.bounds[0] + m.bounds[2]) / 2, cz = (m.bounds[1] + m.bounds[3]) / 2;
+      if (cx > x0 - 120 && cx < x1 + 120 && cz > z0 - 20 && cz < z1 + 20) g.fillText(m.name, X(cx), Z(cz));
+    }
+    if (this.tiles.size > 48) this.tiles.delete(this.tiles.keys().next().value);
+    this.tiles.set(key, c);
+    return c;
+  }
+  // draw the map around (cx, cz), r metres each way, into a context already set up so 1 m = S px with (cx, cz) at the origin
+  drawTiles(g, cx, cz, r) {
+    const T = this.TILE, S = this.S;
+    for (let i = Math.floor((cx - r) / T); i <= Math.floor((cx + r) / T); i++)
+      for (let j = Math.floor((cz - r) / T); j <= Math.floor((cz + r) / T); j++)
+        g.drawImage(this.tile(i, j), (i * T - cx) * S, (j * T - cz) * S);
   }
   setPlace(z, sub) {
     const name = z ? z.name : 'Faridabad', s = z ? z.sub : 'Sector 88';
@@ -77,7 +105,7 @@ export class UI {
     g.beginPath(); g.arc(W / 2, H / 2, W / 2 - 2, 0, Math.PI * 2); g.clip();
     g.fillStyle = '#b9b08f'; g.fillRect(0, 0, W, H);
     g.translate(W / 2, H / 2); g.rotate(camYaw); g.scale(zoom, zoom);
-    g.drawImage(this.mapCanvas, -(px - this.mb.x0) * S, -(pz - this.mb.z0) * S);
+    this.drawTiles(g, px, pz, W / 2 / zoom / S * 1.45);
     for (const d of dots) { g.fillStyle = d.c; g.fillRect((d.x - px) * S - 3, (d.z - pz) * S - 3, 6, 6); }
     g.restore();
     // player arrow (points where the player faces, relative to camera)
@@ -92,17 +120,18 @@ export class UI {
   openBig(px, pz, yaw) {
     const c = $('bigmapCanvas'), box = $('bigmap'); box.hidden = false;
     const vw = Math.min(window.innerWidth * 0.9, 1200), vh = window.innerHeight * 0.8;
-    const mw = this.mapCanvas.width, mh = this.mapCanvas.height;
-    // show the school and its surroundings, not the whole strip of road
-    const fx0 = -170, fx1 = 150, fz0 = -150, fz1 = 130;
-    const sc = Math.min(vw / ((fx1 - fx0) * this.S), vh / ((fz1 - fz0) * this.S));
-    c.width = (fx1 - fx0) * this.S * sc; c.height = (fz1 - fz0) * this.S * sc;
+    // 360 m across, centred on you (the MVN view when you are at school)
+    const span = 360, k = Math.min(vw, vh) / (span * this.S);
+    c.width = Math.round(vw); c.height = Math.round(vh);
     const g = c.getContext('2d');
-    g.drawImage(this.mapCanvas, (fx0 - this.mb.x0) * this.S, (fz0 - this.mb.z0) * this.S, (fx1 - fx0) * this.S, (fz1 - fz0) * this.S, 0, 0, c.width, c.height);
-    const X = (px - fx0) / (fx1 - fx0) * c.width, Z = (pz - fz0) / (fz1 - fz0) * c.height;
-    g.save(); g.translate(X, Z); g.rotate(-yaw + Math.PI); g.fillStyle = '#ffb347'; g.strokeStyle = '#111'; g.lineWidth = 2;
+    g.fillStyle = '#a9a57c'; g.fillRect(0, 0, c.width, c.height);
+    g.save(); g.translate(c.width / 2, c.height / 2); g.scale(k, k);
+    this.drawTiles(g, px, pz, Math.max(c.width, c.height) / 2 / k / this.S + 10);
+    g.restore();
+    g.save(); g.translate(c.width / 2, c.height / 2); g.rotate(-yaw + Math.PI); g.fillStyle = '#ffb347'; g.strokeStyle = '#111'; g.lineWidth = 2;
     g.beginPath(); g.moveTo(0, -12); g.lineTo(8, 9); g.lineTo(0, 4); g.lineTo(-8, 9); g.closePath(); g.fill(); g.stroke(); g.restore();
     g.fillStyle = '#111'; g.font = '700 16px Poppins'; g.fillText('N ↑', 12, 24);
+    this.big = { px, pz, k, w: c.width, h: c.height };   // for clicks on the map (fast travel, later)
   }
   closeBig() { $('bigmap').hidden = true; }
   get bigOpen() { return !$('bigmap').hidden; }

@@ -4,7 +4,9 @@ import { World } from './engine/world.js';
 import { buildTextures, buildMaterials, M, setAniso, pick, rnd } from './engine/look.js';
 import { registerProtos } from './models/props.js';
 import { buildCampus, rooms, G, CY, GATE, ENTRANCE } from './map/mvn.js';
-import { buildSurroundings, ROAD, updateTrees } from './map/surroundings.js';
+import { buildSurroundings, ROAD } from './map/surroundings.js';
+import { updateTrees, Backdrop, glowMats } from './kit/index.js';
+import { Places, PLACES, placeById } from './engine/places.js';
 import { Player } from './game/player.js';
 import { loadHumans } from './models/humans.js';
 import { Life } from './game/life.js';
@@ -79,10 +81,12 @@ function applyQuality() {
   const sz = q === 'high' ? 2048 : 1024;
   if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); sun.shadow.map?.dispose(); sun.shadow.map = null; }
   scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); });
-  camera.far = q === 'low' ? 500 : 1400; camera.updateProjectionMatrix();
+  camera.far = q === 'low' ? 340 : 1400; camera.updateProjectionMatrix();
   sky.scale.setScalar(Math.min(1, camera.far * 0.9 / 1000)); stars.scale.copy(sky.scale);
-  scene.fog.far = q === 'low' ? 420 : 760;
-  if (world) { world.treeFar = q === 'low' ? 380 : 520; world.treeLod = q === 'high' ? 220 : 140; }
+  scene.fog.far = q === 'low' ? 320 : 760;
+  if (world) { world.treeFar = q === 'low' ? 260 : 520; world.treeLod = q === 'high' ? 220 : q === 'low' ? 75 : 140; }
+  if (people) people.detailDist = q === 'low' ? 10 : 26;
+  if (backdrop) backdrop.hills.visible = q !== 'low';   // past the Low camera's far plane anyway
   resize();
 }
 // pool of point lights that follow the player through lit rooms and street lamps
@@ -91,7 +95,7 @@ const plights = [];
 for (let i = 0; i < NPL; i++) { const l = new THREE.PointLight(0xfff6e0, 0, 11, 1.6); scene.add(l); plights.push(l); }
 
 // ------------------------------------------------------------------ game state
-let world, player, people, traffic, ui, life, fanMesh, started = false, paused = false;
+let world, player, people, traffic, ui, life, fanMesh, places, backdrop, started = false, starting = false, paused = false;
 const audio = new Audio();
 const state = { hour: Q.has('t') ? +Q.get('t') : 7.75, day: 0, speed: 1 / 60, wallet: 200, bells: new Set(), sitTalkT: 8 };
 const BELLS = [[7.83, 'Assembly ka bell! Sab assembly ground mein.'], [8.5, 'Period 2 shuru.'], [9.25, 'Period 3.'], [10.0, 'Period 4.'], [10.75, 'Recess! Canteen ki taraf bhaago.'], [11.25, 'Recess khatam, class mein chalo.'], [12.0, 'Period 6.'], [12.75, 'Period 7.'], [13.5, 'Last period.'], [14.5, 'Chhutti! School over for today.']];
@@ -101,13 +105,18 @@ async function boot() {
   buildTextures(); buildMaterials();
   world = new World(scene);
   registerProtos(world);
+  // places: core ones are hand-built and always loaded, the rest stream in by distance
+  places = new Places({
+    world, scene, legacy: { mvn: buildCampus, sector43: buildSurroundings },
+    onLoad: (id, out) => { people?.addPlace(id, out.people || []); ui?.invalidate(); },
+    onUnload: id => { people?.removePlace(id); ui?.invalidate(); },
+  });
   await step('Building MVN to scale, floor by floor');
-  buildCampus(world, scene);
+  places.buildCore(['mvn']);
   await step('Laying Surajkund Road, the neighbours and the Aravalli scrub');
-  buildSurroundings(world, scene);
-  world.mapLabels = [['Senior Wing', -22, 33], ['Reception', -40, 4], ['Junior Wing', -22, -22], ['Football', 65, 0], ['Pool', 20, -70], ['Assembly', 75, 50], ['Surajkund Road', -150, 20], ['Manav Rachna University', 60, -150], ['Aravali International', 20, 120], ['Bus parking', 131, -10]];
-  await step('Merging geometry');
-  world.finalize();
+  places.buildCore(['sector43']);
+  world.mapLabels = PLACES.flatMap(m => m.labels || []);
+  backdrop = new Backdrop(world, scene);
   // fan blades as one instanced mesh, spun every frame
   const fb = world.protos.get('fanBlades')[0];
   fanMesh = new THREE.InstancedMesh(fb.geo, fb.mat, world.fans.length); fanMesh.castShadow = false; scene.add(fanMesh);
@@ -117,7 +126,7 @@ async function boot() {
   await step('Filling classes with students');
   people = new People(world, scene);
   traffic = new Traffic(world, scene, audio);
-  ui = new UI(world);
+  ui = new UI(world, PLACES);
   applyQuality();
   await step('Almost there');
   renderer.compile(scene, camera);
@@ -157,17 +166,22 @@ function seg(id, fn, init) {
     for (const c of el.children) c.classList.remove('on'); b.classList.add('on'); fn(b.dataset.v); audio.click();
   });
 }
-function start() {
-  if (started) return;
+async function start() {
+  if (started || starting) return;
+  starting = true;
   settings.name = $('nameIn').value.trim() || 'Aarav'; save();
   const o = OUTFITS[settings.outfit] || OUTFITS[0];
   player = new Player(world, scene, camera, { gender: settings.gender, shirt: o.shirt, pants: o.pants });
   player.sens = settings.sens; player.invY = settings.invY;
   player.onStep = run => audio.step(player.surface, run);
   life = new Life({ world, people, player, ui, audio, state, scene });
-  const sp = { gate: [GATE.x + 2.5, 0, GATE.z, Math.PI / 2], reception: [ENTRANCE.x + 3, G, ENTRANCE.z, Math.PI / 2], courtyard: [-22, G, 17.5, 0] }[settings.spawn] || [GATE.x + 2.5, 0, GATE.z, Math.PI / 2];
+  // where to start: a spawn of MVN by default, ?place=<id>[&spawn=<name>] or ?at=x,y,z,yaw for tests
+  const home = placeById(Q.get('place')) || placeById('mvn');
+  const spawns = home.spawns || {};
+  const sp = [...(spawns[Q.get('spawn')] || spawns[settings.spawn] || Object.values(spawns)[0] || [0, 0, 0, 0])];
   if (Q.get('at')) { const a = Q.get('at').split(',').map(Number); sp[0] = a[0]; sp[1] = a[1]; sp[2] = a[2]; sp[3] = a[3] ?? 0; }
-  player.spawn(sp[0], Math.max(0, world.heightAt(sp[0], sp[2], sp[1] + 0.7)), sp[2], sp[3]);
+  await places.loadNear(sp[0], sp[2]);
+  teleport(sp);
   for (const [h] of BELLS) if (h < state.hour) state.bells.add(h);
   $('title').hidden = true; $('hud').hidden = false;
   started = true; audio.start(); audio.setVolume(settings.vol);
@@ -178,6 +192,14 @@ function start() {
     ui.say(null, `${settings.name}, welcome to MVN Aravali Hills. Left thumb se chalo, ✋ se baat karo.`, 6);
   } else ui.say(null, `${settings.name}, welcome to MVN Aravali Hills. WASD se chalo, E se baat karo.`, 6);
   lock();
+}
+// put the player somewhere (spawn, fast travel): stand on whatever floor is there
+function teleport([x, y, z, yaw]) {
+  player.spawn(x, Math.max(0, world.heightAt(x, z, (y || 0) + 0.7)), z, yaw || 0);
+}
+async function travelTo(at) {
+  await places.loadNear(at[0], at[2]);
+  teleport(at);
 }
 function lock() { if (!Q.has('auto') && !TOUCH) canvas.requestPointerLock?.(); }
 function setPaused(p) { paused = p; document.body.classList.toggle('paused', p); if (p) touch?.release(); $('pause').hidden = !p; if (p && life) $('stats').innerHTML = life.statsHTML(); if (p) audio.ctx?.suspend(); else audio.start(); }
@@ -316,6 +338,7 @@ function updateSky(h) {
   renderer.toneMappingExposure = k.exp;
   stars.material.opacity = Math.max(0, k.glow - 0.3);
   M.facade.emissiveIntensity = k.glow * 0.9; M.flats.emissiveIntensity = k.glow * 0.9; M.flats2.emissiveIntensity = k.glow * 0.9;
+  for (const m of glowMats) m.emissiveIntensity = k.glow * 0.9;
   const night = k.glow > 0.5;
   if (night !== lastNight) { lastNight = night; traffic.setNight(night); M.lampGlow.color.set(night ? 0xfff0c0 : 0xb8b0a0); }
   const p = player ? player.pos : new THREE.Vector3(0, 0, 80);
@@ -349,6 +372,7 @@ function loop() {
   const schoolOn = state.day % 7 < 6 && state.hour > 7.4 && state.hour < 14.6;
   if (schoolOn !== people.schoolOn) people.setSchoolHours(schoolOn);
 
+  places.update(dt, player.pos);
   player.update(dt, t);
   traffic.pushOut(player.pos);
   const zn = world.zoneAt(player.pos.x, player.pos.y + 0.5, player.pos.z);
@@ -431,7 +455,7 @@ function animateWorld(dt, k) {
   for (const d of world.doors) { d.t += ((d.open ? 1 : 0) - d.t) * Math.min(1, dt * 4); d.pivot.rotation.y = (d.base || 0) + d.t * (d.swing ?? Math.PI * 0.5); d.col.on = d.t < 0.5; }
   // flag, fountain, pool water
   if (world.flag) world.flag.children.forEach((m, i) => { if (m.geometry.type !== 'PlaneGeometry') return; const pos = m.geometry.attributes.position; for (let j = 0; j < pos.count; j++) { const x = pos.getX(j) + 1.2; pos.setZ(j, Math.sin(x * 2.2 - t * 5) * 0.12 * (x / 2.4)); } pos.needsUpdate = true; });
-  updateTrees(world, p || camera.position); world.cullFar(p || camera.position);
+  updateTrees(world, p || camera.position); world.cullFar(p || camera.position); backdrop.update(p || camera.position);
   if (M.water.map) { M.water.map.offset.x = t * 0.02; M.water.map.offset.y = Math.sin(t * 0.3) * 0.05; }
   // point-light pool: nearest ceiling lights (and street lamps at night)
   if (p) {
@@ -451,4 +475,4 @@ function animateWorld(dt, k) {
 }
 
 boot().catch(e => { console.error(e); $('loadStep').textContent = 'Something broke: ' + e.message; });
-window.game = { rooms, get world() { return world; }, get player() { return player; }, get people() { return people; }, get life() { return life; }, state, scene, camera, renderer, start };
+window.game = { rooms, PLACES, travelTo, get places() { return places; }, get backdrop() { return backdrop; }, get world() { return world; }, get player() { return player; }, get people() { return people; }, get life() { return life; }, state, scene, camera, renderer, start };

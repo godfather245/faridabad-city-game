@@ -1,5 +1,7 @@
 // World: collects static geometry (merged per material and chunk), instanced props,
 // colliders, walkable surfaces, named zones and interactables.
+// Everything is tagged with the place being built (begin(id) ... finalize()), so a place
+// can be dropped again with unload(id) when the player is far away.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -24,6 +26,40 @@ export class World {
     this.instMeshes = new Map();
     this.lodList = [];
     this.fans = []; this.lamps = []; this.doors = [];
+    this.treeChunks = [];
+    this.groundHoles = [];    // rects the tiled base ground leaves open (pools, ramps down)
+    this.cur = 'core';        // place currently being built
+    this.chunk = CHUNK;       // merge cell; big open places use bigger cells for fewer draw calls
+    this.groups = new Map();  // place id -> THREE.Group with its meshes
+    this.loaded = new Set();
+  }
+  // ---------- places ----------
+  begin(id, chunk = CHUNK) { this.cur = id; this.chunk = chunk; }
+  // push to a world list (lights, lamps, map, doors...) tagged with the current place
+  put(list, ...objs) { for (const o of objs) { o.place = this.cur; this[list].push(o); } }
+  tag(o) { o.place = this.cur; return o; }
+  // drop everything a place added: meshes, colliders, floors, zones, items, lights, map shapes
+  unload(id) {
+    const g = this.groups.get(id);
+    if (g) {
+      this.scene.remove(g);
+      g.traverse(o => { if (o.isMesh && !o.userData.shared) o.geometry.dispose(); });
+      this.groups.delete(id);
+    }
+    const keep = o => o.place !== id;
+    for (const k of ['colliders', 'surfaces', 'zones', 'items', 'lights', 'lamps', 'doors', 'map', 'lodList', 'treeChunks', 'fans', 'holes', 'groundHoles', 'updaters']) this[k] = this[k].filter(keep);
+    for (const k of [...this.instMeshes.keys()]) if (k.startsWith(id + ':')) this.instMeshes.delete(k);
+    this.cgrid = new Map(); for (const c of this.colliders) this._ins(this.cgrid, c);
+    this.sgrid = new Map(); for (const c of this.surfaces) this._ins(this.sgrid, c);
+    this.igrid = new Map(); for (const c of this.items) this._ins(this.igrid, c);
+    this.loaded.delete(id);
+  }
+  // add a ready-made object (sign, gate group, water) to the current place so it unloads with it
+  addObj(o) { this.groupOf(this.cur).add(o); return o; }
+  groupOf(id) {
+    let g = this.groups.get(id);
+    if (!g) { g = new THREE.Group(); g.name = 'place:' + id; g.matrixAutoUpdate = false; this.groups.set(id, g); this.scene.add(g); }
+    return g;
   }
 
   // ---------- spatial hash ----------
@@ -39,7 +75,7 @@ export class World {
   // ---------- colliders ----------
   solid(x0, y0, z0, x1, y1, z1) {
     const c = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: Math.min(y0, y1), y1: Math.max(y0, y1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), on: true };
-    this.colliders.push(c); this._ins(this.cgrid, c); return c;
+    c.place = this.cur; this.colliders.push(c); this._ins(this.cgrid, c); return c;
   }
   collide(p, r, y0, y1) {
     for (let it = 0; it < 4; it++) {
@@ -72,15 +108,15 @@ export class World {
 
   // ---------- walkable surfaces ----------
   floor(x0, z0, x1, z1, y) {
-    const s = { t: 0, x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y };
+    const s = { t: 0, x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y, place: this.cur };
     this.surfaces.push(s); this._ins(this.sgrid, s); return s;
   }
   // ramp along axis 'x' or 'z': height ya at the low end of that axis, yb at the high end
   ramp(x0, z0, x1, z1, axis, ya, yb) {
-    const s = { t: 1, x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), axis, ya, yb };
+    const s = { t: 1, x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), axis, ya, yb, place: this.cur };
     this.surfaces.push(s); this._ins(this.sgrid, s); return s;
   }
-  hole(x0, z0, x1, z1) { this.holes.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) }); }
+  hole(x0, z0, x1, z1) { this.holes.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), place: this.cur }); }
   heightAt(x, z, maxY) {
     let best = -Infinity;
     let ground = 0;
@@ -101,7 +137,7 @@ export class World {
 
   // ---------- zones ----------
   zone(name, sub, x0, z0, x1, z1, y0 = -5, y1 = 99, opts = {}) {
-    this.zones.push({ name, sub, x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0, y1, indoor: !!opts.indoor, pri: opts.pri || 0 });
+    this.zones.push({ name, sub, x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0, y1, indoor: !!opts.indoor, pri: opts.pri || 0, place: this.cur });
   }
   zoneAt(x, y, z) {
     let best = null;
@@ -117,7 +153,7 @@ export class World {
   // ---------- interactables ----------
   item(o) {
     o.x0 = o.x - 0.1; o.x1 = o.x + 0.1; o.z0 = o.z - 0.1; o.z1 = o.z + 0.1;
-    this.items.push(o); this._ins(this.igrid, o); return o;
+    o.place = this.cur; this.items.push(o); this._ins(this.igrid, o); return o;
   }
   itemsNear(x, z) {
     const out = [];
@@ -132,8 +168,8 @@ export class World {
     if (!g.index) g = g; // non-indexed kept separate
     g.computeBoundingBox();
     const c = new THREE.Vector3(); g.boundingBox.getCenter(c);
-    const k = mat.uuid + (g.index ? 'i' : 'n') + Math.floor(c.x / CHUNK) + ',' + Math.floor(c.z / CHUNK);
-    let b = this.buckets.get(k); if (!b) this.buckets.set(k, b = { mat, geos: [] });
+    const k = this.cur + ':' + mat.uuid + (g.index ? 'i' : 'n') + Math.floor(c.x / this.chunk) + ',' + Math.floor(c.z / this.chunk);
+    let b = this.buckets.get(k); if (!b) this.buckets.set(k, b = { mat, geos: [], place: this.cur });
     b.geos.push(g);
   }
   box(mat, x0, y0, z0, x1, y1, z1, solid = false) {
@@ -177,8 +213,8 @@ export class World {
     // bucket by 32 m cell and storey so each bucket is culled on its own (frustum and distance)
     const cx = Math.floor(x / 32), cz = Math.floor(z / 32), fy = Math.floor((y + 0.5) / 4);
     parts.forEach((p, i) => {
-      const k = name + '#' + i + '@' + cx + ',' + cz + ',' + fy;
-      let e = this.inst.get(k); if (!e) this.inst.set(k, e = { part: p, ms: [], cs: [], cx: (cx + 0.5) * 32, cz: (cz + 0.5) * 32, y: fy * 4 + 1 });
+      const k = this.cur + ':' + name + '#' + i + '@' + cx + ',' + cz + ',' + fy;
+      let e = this.inst.get(k); if (!e) this.inst.set(k, e = { part: p, ms: [], cs: [], cx: (cx + 0.5) * 32, cz: (cz + 0.5) * 32, y: fy * 4 + 1, place: this.cur });
       e.ms.push(m.clone()); e.cs.push(color);
     });
   }
@@ -192,7 +228,7 @@ export class World {
       mesh.castShadow = b.mat.userData.cast !== false;
       mesh.receiveShadow = b.mat.userData.receive !== false;
       mesh.matrixAutoUpdate = false; mesh.updateMatrix();
-      this.scene.add(mesh);
+      this.groupOf(b.place).add(mesh);
     }
     this.buckets.clear();
     for (const [k, e] of this.inst) {
@@ -201,13 +237,16 @@ export class World {
       if (e.part.tint) e.cs.forEach((c, i) => im.setColorAt(i, new THREE.Color(c ?? 0xffffff)));
       im.castShadow = e.part.cast !== false; im.receiveShadow = true;
       im.computeBoundingSphere();
-      this.scene.add(im);
+      im.userData.shared = true;           // the prototype geometry is shared, never dispose it
+      this.groupOf(e.place).add(im);
       this.instMeshes.set(k, im);
       // small props vanish with distance; big ones (buses, cars, benches outdoors) stay longer
       if (!e.part.geo.boundingSphere) e.part.geo.computeBoundingSphere();
       const r = e.part.geo.boundingSphere.radius * (e.ms[0].getMaxScaleOnAxis?.() || 1);
-      const small = r <= 0.9; this.lodList.push({ o: im, x: e.cx, z: e.cz, y: e.y, far: r > 1.6 ? 400 : small ? 42 : 120, storey: small });
+      const small = r <= 0.9; this.lodList.push({ o: im, x: e.cx, z: e.cz, y: e.y, far: r > 1.6 ? 400 : small ? 42 : 120, storey: small, place: e.place });
     }
+    this.inst.clear();
+    this.loaded.add(this.cur);
   }
   // hide distance-culled things; call once a frame with the camera/player position
   cullFar(p) {

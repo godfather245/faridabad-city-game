@@ -1,1 +1,4 @@
 _test/
+_cache/
+_refs/
+__pycache__/

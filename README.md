@@ -30,6 +30,11 @@ Serve the folder with any static server, for example `python3 -m http.server`, t
 Unofficial fan project, not affiliated with Modern Vidya Niketan. The layout is built from map data, photos and memory; room layouts inside are approximate. All people, shops and brands in the game are fictional.
 
 ## Map data
-Roads and building footprints © OpenStreetMap contributors (ODbL) and Overture Maps Foundation (CDLA Permissive 2.0 / ODbL), converted to game coordinates in `src/map/data/area.js`. Satellite imagery was used only as a tracing reference; none ships with the game.
+Roads, building footprints and land use © OpenStreetMap contributors (ODbL) and Overture Maps Foundation (CDLA Permissive 2.0 / ODbL), with footprints from Google Open Buildings (CC BY 4.0) and Microsoft Building Footprints (ODbL), all through Overture. They are converted to game coordinates in `src/map/data/area.js` and `src/places/*/data.js`. Satellite imagery (Esri World Imagery) was used only as a tracing reference for outlines and tree positions; none ships with the game.
 
 three.js is MIT licensed (see `vendor/three/LICENSE`). Character bodies, hair and animations are by Quaternius, CC0 (see `assets/chars/CREDITS.txt`).
+
+## Adding places
+Each place on the map (a school, a society, a market) is a folder in `src/places/` built from real map data at its true position, so every place joins up into one map. Places near the player stream in and far ones unload, which keeps the game light. The step-by-step pipeline is in `.claude/skills/build-place/SKILL.md`, the tools are in `tools/geo/` (Python: `pyarrow shapely numpy pillow`) and `tools/test/place.mjs` checks every place against the performance budget. `PLACES.md` logs what each place is built from and what is still approximate.
+
+Extra debug options: `?place=<id>&spawn=<name>` starts at a place's spawn.

@@ -34,6 +34,10 @@ export const LINES = {
   sports: ['Pass kar! Idhar khaali hai!', 'Goal! Bhai kya shot tha!', 'Foul hai yaar, haath laga!', 'Next game mein team badlenge.'],
   local: ['Kahan jaana hai? Auto chahiye?', 'Bhaiya sector wali road band hai aaj.', 'Chai pee lo, thand hai.'],
   auto: ['Kahan chaloge? Sector 15, ₹80.', 'Metro station? ₹50 lagenge, meter nahi hai.', 'Baitho bhaiya, jaldi chalo.'],
+  resident: ['Namaste beta. Aaj bahut garmi hai.', 'Lift phir se band hai, maintenance wale kab aayenge?', 'RWA ki meeting Sunday ko hai, aana zaroor.', 'Society ka park naya bana hai, achha laga.', 'Doodh wala aaj late aaya.', 'Bachche park mein cricket khel rahe hain, dhyan se.'],
+  societyGuard: ['Kis flat mein jaana hai? Register mein entry karo.', 'Visitor ho? Naam aur flat number likho.', 'Delivery wale gate pe hi ruko, resident aa ke le jayenge.', 'Gaadi andar mat lao bina sticker ke.'],
+  kid: ['Bhaiya ball phek do!', 'Aao chhupan-chhupai khelein!', 'Mera number hai abhi!'],
+  vendor: ['Sabzi le lo! Taaza tamatar, ₹40 kilo.', 'Bhaiya kuch chahiye? Sab milta hai.', 'Doodh, bread, ande. Sab hai.'],
 };
 
 const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _m = new THREE.Matrix4();
@@ -196,6 +200,35 @@ export class People {
     n.talkT = 4.5; n.faceYaw = Math.atan2(px - n.x, pz - n.z);
     return pick(n.lines);
   }
+  // people of a streamed place. specs (from place.json "people" and the builder):
+  //   {kind: 'guard'|'vendor', at: [x, z, yaw], name?, lines?}
+  //   {kind: 'resident'|'kid'|'maid'|'walker', area: [x0, z0, x1, z1], n, y?}
+  //   {kind: 'walker'|'resident', path: [[x, z], ...], n}       walk up and down a path
+  addPlace(id, specs) {
+    for (const sp of specs) {
+      const y = sp.y ?? 0.03, lines = sp.lines || LINES[sp.kind === 'guard' ? 'societyGuard' : sp.kind === 'kid' ? 'kid' : sp.kind === 'vendor' ? 'vendor' : 'resident'];
+      const who = () => sp.kind === 'kid' ? randomStudent({ scale: 0.7 }) : sp.kind === 'guard' ? randomAdult('guard') : sp.kind === 'maid' || sp.kind === 'vendor' ? randomAdult('local') : (rnd() < 0.25 ? randomStudent({ bag: rnd() < 0.5 }) : randomAdult('local'));
+      const name = sp.name || { guard: 'Guard bhaiya', kid: 'Kid', vendor: 'Vendor', maid: 'Didi' }[sp.kind] || 'Resident';
+      if (sp.at) { this.add(who(), { x: sp.at[0], y, z: sp.at[1], yaw: sp.at[2] || 0, mode: 'idle', lines, name, always: true, placeId: id }); continue; }
+      for (let i = 0; i < (sp.n || 1); i++) {
+        if (sp.path) {
+          const pts = sp.path, L = []; let acc = 0; for (let k = 0; k < pts.length; k++) { if (k) acc += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); L.push(acc); }
+          this.add(who(), { mode: 'path', pts, L, s: rnd() * acc, dir: rnd() < 0.5 ? 1 : -1, off: rr(-0.8, 0.8), speed: rr(0.9, 1.4), y, lines, name, always: true, placeId: id });
+        } else {
+          const [x0, z0, x1, z1] = sp.area, area = { x0, z0, x1, z1, y };
+          this.add(who(), { mode: 'wander', area, x: rr(x0, x1), z: rr(z0, z1), speed: sp.kind === 'kid' ? rr(1.4, 2.4) : rr(0.8, 1.3), lines, name, always: true, placeId: id });
+        }
+      }
+    }
+  }
+  removePlace(id) {
+    for (const n of this.list) if (n.placeId === id) {
+      this.scene.remove(n.p.group); n.p.dispose?.();
+      // per-person materials (skin and clothes colours); geometry and textures are shared
+      n.p.group.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); });
+    }
+    this.list = this.list.filter(n => n.placeId !== id);
+  }
   roomAt(x, y, z) { return rooms.find(r => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 && Math.abs(y - r.y) < 1.5); }
   updateCrowds(px, py, pz) {
     for (const c of this.roomCrowds) {
@@ -216,7 +249,7 @@ export class People {
       // draw only people near the player (and on nearby floors)
       const vis = dist < 85 && !(dy > 6 && dist > 20);
       n.p.group.visible = vis;
-      if (vis && n.p.detail) n.p.detail(dist < 26);
+      if (vis && n.p.detail) n.p.detail(dist < (this.detailDist ?? 26));
       const sh = vis && dist < 40;
       if (sh !== n.sh) { n.sh = sh; n.p.group.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
       const far = !vis || dist > 60;
@@ -259,6 +292,16 @@ export class People {
           n.s += n.dir * n.speed * dt; if (Math.abs(n.s - ROAD.gateS) > 170) n.dir = -Math.sign(n.s - ROAD.gateS);
           const o = ROAD.at(n.s); const nx = o.x + o.lx * n.d, nz = o.z + o.lz * n.d;
           n.yaw = Math.atan2(o.tx * n.dir, o.tz * n.dir); n.x = nx; n.z = nz; n.p.pose = 'walk'; if (!far) n.p.animate(dt, n.speed); break;
+        }
+        case 'path': {
+          const pts = n.pts, L = n.L, tot = L[L.length - 1];
+          n.s += n.dir * n.speed * dt; if (n.s > tot) { n.s = tot; n.dir = -1; } if (n.s < 0) { n.s = 0; n.dir = 1; }
+          let k = 1; while (k < L.length - 1 && L[k] < n.s) k++;
+          const a = pts[k - 1], b = pts[k], seg = (L[k] - L[k - 1]) || 1, u = (n.s - L[k - 1]) / seg;
+          const tx = (b[0] - a[0]) / seg, tz = (b[1] - a[1]) / seg;
+          const nx = a[0] + (b[0] - a[0]) * u + tz * n.off * n.dir, nz = a[1] + (b[1] - a[1]) * u - tx * n.off * n.dir;
+          if (Math.hypot(nx - px, nz - pz) < 0.9 && Math.abs(py - n.y) < 1.5) { n.s -= n.dir * n.speed * dt; n.p.pose = 'stand'; if (!far) n.p.animate(dt, 0); break; }
+          n.yaw = Math.atan2(tx * n.dir, tz * n.dir); n.x = nx; n.z = nz; n.p.pose = 'walk'; if (!far) n.p.animate(dt, n.speed); break;
         }
         case 'scripted': n.st += dt; n.script(n, dt, far); break;
         case 'sitStill': n.p.pose = 'sit'; if (!far) n.p.animate(dt, 0); break;
