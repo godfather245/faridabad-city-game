@@ -115,6 +115,12 @@ export class Audio {
       this.burst(b === 'te' ? 2500 : 1500, 2, 0.04, 0.08, 'bandpass', this.master, at);
     });
   }
+  whoosh() { if (this.ctx) this.burst(1400, 0.7, 0.14, 0.05, 'bandpass'); }
+  punch(hard) { if (!this.ctx) return; this.burst(160, 0.8, 0.12, hard ? 0.5 : 0.32, 'lowpass'); this.tone('sine', 120, 50, 0.12, hard ? 0.35 : 0.22); this.burst(2500, 1.2, 0.05, 0.06); }
+  whistle() { if (!this.ctx) return; for (let i = 0; i < 2; i++) this.tone('sine', 2900, 2750, 0.22, 0.09, this.master, i * 0.3); }
+  laugh() { if (!this.ctx) return; for (let i = 0; i < 5; i++) { this.tone('triangle', 300 + Math.random() * 120, 240, 0.12, 0.05, this.master, i * 0.16); this.burst(900, 2, 0.1, 0.03, 'bandpass', this.master, i * 0.16); } }
+  cheer() { if (!this.ctx) return; this.burst(1100, 0.4, 1.2, 0.12, 'bandpass'); this.burst(2200, 0.6, 0.9, 0.06, 'bandpass', this.master, 0.15); }
+  ding(good) { if (!this.ctx) return; this.tone('sine', good ? 880 : 330, good ? 1320 : 220, 0.25, 0.08); }
   click() { if (this.ctx) this.tone('sine', 900, 600, 0.05, 0.05); }
   slurp() { if (this.ctx) { this.burst(1800, 3, 0.25, 0.05); this.burst(1300, 3, 0.2, 0.04, 'bandpass', this.master, 0.3); } }
   door() { if (this.ctx) { this.tone('sawtooth', 160, 120, 0.25, 0.02); this.burst(400, 1, 0.15, 0.06); } }

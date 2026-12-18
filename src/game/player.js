@@ -16,8 +16,9 @@ export class Player {
     this.keys = {}; this.sens = 1; this.invY = false;
     this.camPos = new THREE.Vector3(); this.camInit = false;
     this.steps = 0; this.onStep = null; this.surface = 'tile';
+    this.hp = 100; this.hurtT = 9; this.lockT = 0; this.frozenT = 0; this.shake = 0; this.emote = null;
   }
-  spawn(x, y, z, yaw) { this.pos.set(x, y, z); this.yaw = yaw; this.camYaw = yaw + Math.PI; this.vy = 0; this.camInit = false; this.sitting = null; }
+  spawn(x, y, z, yaw) { this.pos.set(x, y, z); this.yaw = yaw; this.camYaw = yaw + Math.PI; this.vy = 0; this.camInit = false; this.sitting = null; this.vel.set(0, 0); this.emote = null; }
   look(dx, dy) {
     const k = 0.0024 * this.sens;
     this.camYaw -= dx * k;
@@ -41,7 +42,12 @@ export class Player {
     this.pos.set(s.x, s.y, s.z);
   }
   update(dt, t) {
-    const w = this.w, k = this.keys, p = this.pos;
+    const w = this.w, p = this.pos;
+    this.lockT = Math.max(0, this.lockT - dt); this.shake = Math.max(0, this.shake - dt);
+    // knocked out: no control until you wake up
+    if (this.frozenT > 0) { this.frozenT -= dt; this.vel.set(0, 0); this.speed = 0; this.person.animate(dt, 0); this.place(); this.updateCamera(dt); return; }
+    const k = this.keys;
+    if ((k.w || k.a || k.s || k.d || k.space) && this.emote) this.emote = null;
     if (this.sitting) {
       if (k.w || k.a || k.s || k.d || k.space) this.stand();
       else { this.person.pose = 'sit'; this.person.animate(dt, 0); this.place(); this.updateCamera(dt); return; }
@@ -50,7 +56,7 @@ export class Player {
     let ix = (k.d ? 1 : 0) - (k.a ? 1 : 0), iz = (k.w ? 1 : 0) - (k.s ? 1 : 0);
     const len = Math.hypot(ix, iz); if (len) { ix /= len; iz /= len; }
     const run = k.shift && !this.swimming;
-    const target = (this.swimming ? 1.6 : run ? 5.6 : 2.7) * (len ? 1 : 0);
+    const target = (this.swimming ? 1.6 : run ? 5.6 : 2.7) * (len ? 1 : 0) * (this.lockT > 0 ? 0.25 : 1);
     const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw);   // camera forward on ground
     const rx = -fz, rz = fx;
     const dx = fx * iz + rx * ix, dz = fz * iz + rz * ix;
@@ -104,7 +110,7 @@ export class Player {
       const stride = this.speed > 3.6 ? 1.6 : 1.25;
       if (this.steps > stride) { this.steps = 0; this.onStep?.(this.speed > 3.6); }
     }
-    this.person.pose = this.swimming ? 'swim' : this.grounded ? 'walk' : 'air';
+    this.person.pose = this.swimming ? 'swim' : !this.grounded ? 'air' : this.emote && this.speed < 0.3 ? this.emote : 'walk';
     this.person.animate(dt, this.grounded || this.swimming ? this.speed : 0);
     if (!this.grounded && !this.swimming && !this.person.human) { this.person.legs[0].rotation.x = -0.5; this.person.legs[1].rotation.x = 0.3; }
     this.place();
@@ -143,6 +149,7 @@ export class Player {
     const cur = this.camPos.distanceTo(pivot);
     if (dist < cur) this.camPos.copy(want); else this.camPos.lerp(want, 1 - Math.exp(-dt * 10));
     cam.position.copy(this.camPos);
+    if (this.shake > 0) cam.position.add(new THREE.Vector3((Math.random() - 0.5) * this.shake * 0.4, (Math.random() - 0.5) * this.shake * 0.4, 0));
     cam.lookAt(pivot.x, pivot.y - 0.1, pivot.z);
   }
 }

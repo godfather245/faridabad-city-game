@@ -7,6 +7,7 @@ import { buildCampus, rooms, G, CY, GATE, ENTRANCE } from './map/mvn.js';
 import { buildSurroundings, ROAD, updateTrees } from './map/surroundings.js';
 import { Player } from './game/player.js';
 import { loadHumans } from './models/humans.js';
+import { Life } from './game/life.js';
 import { People, LINES } from './game/npcs.js';
 import { Traffic } from './game/traffic.js';
 import { Audio } from './game/audio.js';
@@ -87,7 +88,7 @@ const plights = [];
 for (let i = 0; i < NPL; i++) { const l = new THREE.PointLight(0xfff6e0, 0, 11, 1.6); scene.add(l); plights.push(l); }
 
 // ------------------------------------------------------------------ game state
-let world, player, people, traffic, ui, fanMesh, started = false, paused = false;
+let world, player, people, traffic, ui, life, fanMesh, started = false, paused = false;
 const audio = new Audio();
 const state = { hour: Q.has('t') ? +Q.get('t') : 7.75, day: 0, speed: 1 / 60, wallet: 200, bells: new Set(), sitTalkT: 8 };
 const BELLS = [[7.83, 'Assembly ka bell! Sab assembly ground mein.'], [8.5, 'Period 2 shuru.'], [9.25, 'Period 3.'], [10.0, 'Period 4.'], [10.75, 'Recess! Canteen ki taraf bhaago.'], [11.25, 'Recess khatam, class mein chalo.'], [12.0, 'Period 6.'], [12.75, 'Period 7.'], [13.5, 'Last period.'], [14.5, 'Chhutti! School over for today.']];
@@ -160,6 +161,7 @@ function start() {
   player = new Player(world, scene, camera, { gender: settings.gender, shirt: o.shirt, pants: o.pants });
   player.sens = settings.sens; player.invY = settings.invY;
   player.onStep = run => audio.step(player.surface, run);
+  life = new Life({ world, people, player, ui, audio, state, scene });
   const sp = { gate: [GATE.x + 2.5, 0, GATE.z, Math.PI / 2], reception: [ENTRANCE.x + 3, G, ENTRANCE.z, Math.PI / 2], courtyard: [-22, G, 17.5, 0] }[settings.spawn] || [GATE.x + 2.5, 0, GATE.z, Math.PI / 2];
   if (Q.get('at')) { const a = Q.get('at').split(',').map(Number); sp[0] = a[0]; sp[1] = a[1]; sp[2] = a[2]; sp[3] = a[3] ?? 0; }
   player.spawn(sp[0], Math.max(0, world.heightAt(sp[0], sp[2], sp[1] + 0.7)), sp[2], sp[3]);
@@ -170,7 +172,7 @@ function start() {
   lock();
 }
 function lock() { if (!Q.has('auto')) canvas.requestPointerLock?.(); }
-function setPaused(p) { paused = p; $('pause').hidden = !p; if (p) audio.ctx?.suspend(); else audio.start(); }
+function setPaused(p) { paused = p; $('pause').hidden = !p; if (p && life) $('stats').innerHTML = life.statsHTML(); if (p) audio.ctx?.suspend(); else audio.start(); }
 document.addEventListener('pointerlockchange', () => {
   if (!started) return;
   if (document.pointerLockElement !== canvas && !ui.noteOpen && !ui.bigOpen) setPaused(true);
@@ -178,7 +180,7 @@ document.addEventListener('pointerlockchange', () => {
 canvas.addEventListener('click', () => { if (started && !paused) lock(); });
 // mouse look: pointer lock, or drag when the pointer is free
 let drag = null;
-canvas.addEventListener('mousedown', e => { drag = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('mousedown', e => { if (document.pointerLockElement === canvas && e.button === 0 && started && !paused) { life.punch(); return; } drag = { x: e.clientX, y: e.clientY }; });
 addEventListener('mouseup', () => drag = null);
 addEventListener('mousemove', e => {
   if (!player || paused) return;
@@ -194,6 +196,11 @@ addEventListener('keydown', e => {
   if (k) { player.keys[k] = true; if (e.code === 'Space') e.preventDefault(); }
   if (e.repeat) return;
   if (e.code === 'KeyE') { if (ui.noteOpen) { ui.closeNote(); lock(); } else interact(); }
+  if (e.code === 'KeyF') life.punch();
+  if (e.code === 'KeyR' && focus?.npc) life.askOut(focus.npc);
+  if (e.code === 'KeyG') life.dance();
+  if (e.code === 'KeyH') life.wave();
+  if (e.code === 'KeyT') life.skipToBell();
   if (e.code === 'KeyV') { player.fp = !player.fp; document.body.classList.toggle('fp', player.fp); }
   if (e.code === 'KeyM') { if (ui.bigOpen) { ui.closeBig(); lock(); } else { ui.openBig(player.pos.x, player.pos.z, player.yaw); } }
   if (e.code === 'KeyP' || (e.code === 'Escape' && !document.pointerLockElement)) {
@@ -234,7 +241,7 @@ const LAPTOP = ['The class portal is open: "Submit your CS project by Friday." 1
 function interact() {
   if (player.sitting) { player.stand(); return; }
   const f = focus; if (!f) return;
-  if (f.npc) { const line = people.talk(f.npc, player.pos.x, player.pos.z); ui.say(f.npc.name, line); return; }
+  if (f.npc) { const line = people.talk(f.npc, player.pos.x, player.pos.z); ui.say(f.npc.name, life.talked(f.npc) || line); return; }
   const it = f.item;
   switch (it.kind) {
     case 'sit': player.sit(it.seat); ui.say(null, 'Press E or move to stand up.', 2.5); break;
@@ -330,6 +337,7 @@ function loop() {
   const zn = world.zoneAt(player.pos.x, player.pos.y + 0.5, player.pos.z);
   player.surface = surfaceAt(zn, player.pos);
   people.update(dt, t, player);
+  life.update(dt, schoolOn);
   traffic.update(dt, player);
   const k = updateSky(state.hour);
   animateWorld(dt, k);
@@ -338,6 +346,8 @@ function loop() {
   ui.setPlace(zn); ui.setClock(state.hour, state.day);
   focus = player.sitting ? null : findFocus();
   ui.prompt(player.sitting ? 'Stand up' : focus ? (focus.npc ? `Talk to ${focus.npc.name}` : (typeof focus.item.label === 'function' ? focus.item.label() : focus.item.label)) : null);
+  const more = player.sitting ? (life.slot && life.presentIn(life.slot) && life.slot.subject !== 'Recess' ? '<kbd>T</kbd> Skip to the bell' : '') : life.extraFor(focus);
+  if (ui.moreHTML !== more) { ui.moreHTML = more; $('promptMore').innerHTML = more; }
   const dots = [];
   for (const n of people.list) if (n.p.group.visible && n.always && Math.abs(n.x - player.pos.x) < 120 && Math.abs(n.z - player.pos.z) < 120) dots.push({ x: n.x, z: n.z, c: '#4fc3f7' });
   ui.minimap(player.pos.x, player.pos.z, player.yaw, player.camYaw, dots);
@@ -420,4 +430,4 @@ function animateWorld(dt, k) {
 }
 
 boot().catch(e => { console.error(e); $('loadStep').textContent = 'Something broke: ' + e.message; });
-window.game = { rooms, get world() { return world; }, get player() { return player; }, get people() { return people; }, state, scene, camera, renderer, start };
+window.game = { rooms, get world() { return world; }, get player() { return player; }, get people() { return people; }, get life() { return life; }, state, scene, camera, renderer, start };

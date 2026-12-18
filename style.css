@@ -69,3 +69,21 @@ summary{cursor:pointer;font-weight:600}
 #loading b{font:800 24px Poppins,sans-serif;color:var(--acc)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:700px){#title{place-items:center}h1{font-size:36px}#minimap{width:130px;height:130px}#hint{display:none}}
+
+#period{font-size:13px;font-weight:600;margin-top:6px;opacity:.95}
+#period.late{color:#ffb4a8}
+#period.ok{color:#b8f5c0}
+#stars{font-size:20px;letter-spacing:2px;min-height:4px;margin-top:2px}
+#stars.chase{animation:blink .5s steps(2) infinite}
+@keyframes blink{50%{opacity:.35}}
+#hp{width:120px;height:6px;border-radius:3px;background:rgba(0,0,0,.45);margin:6px 0 0 auto;overflow:hidden;opacity:0;transition:opacity .4s}
+#hp.show{opacity:1}
+#hp i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#e53935,#ffb300);transition:width .2s}
+#banner{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%) scale(.9);font:800 46px/1.1 Poppins,sans-serif;color:#fff;text-shadow:0 4px 18px rgba(0,0,0,.75);opacity:0;transition:opacity .35s,transform .35s;pointer-events:none;text-align:center;white-space:nowrap}
+#banner small{display:block;font-size:18px;font-weight:600;margin-top:6px}
+#banner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#promptMore{opacity:.85;font-weight:500;font-size:14px}
+#promptMore kbd{background:rgba(255,255,255,.18);color:#fff;margin-left:8px}
+#stats{display:grid;grid-template-columns:1fr auto;gap:4px 16px;font-size:14px;margin-top:8px}
+#stats b{text-align:right}
+body.hurt #view{filter:saturate(.6) contrast(1.1)}

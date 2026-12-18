@@ -18,11 +18,13 @@
 
 <div id="hud" hidden>
   <div id="place"><b id="placeName">MVN Aravali Hills</b><span id="placeSub"></span></div>
-  <div id="clock"><b id="clockTime">7:45 AM</b><span id="clockDay">Monday</span></div>
-  <div id="prompt" hidden><kbd>E</kbd><span id="promptText"></span></div>
+  <div id="clock"><b id="clockTime">7:45 AM</b><span id="clockDay">Monday</span>
+    <span id="period"></span><span id="stars"></span><div id="hp"><i></i></div></div>
+  <div id="banner"></div>
+  <div id="prompt" hidden><kbd>E</kbd><span id="promptText"></span><span id="promptMore"></span></div>
   <div id="subs"></div>
   <canvas id="minimap" width="200" height="200"></canvas>
-  <div id="hint">Click to look around · <kbd>WASD</kbd> move · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · <kbd>E</kbd> interact · <kbd>V</kbd> camera · <kbd>M</kbd> map · <kbd>Esc</kbd> menu</div>
+  <div id="hint">Click to look around · <kbd>WASD</kbd> move · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · <kbd>E</kbd> interact · <kbd>F</kbd>/click punch · <kbd>G</kbd> dance · <kbd>H</kbd> wave · <kbd>M</kbd> map · <kbd>Esc</kbd> menu</div>
   <div id="cross"></div>
 </div>
 
@@ -34,7 +36,7 @@
   <div class="panel">
     <h1>NCR Simulator</h1>
     <p class="sub">Faridabad · <span lang="hi">फ़रीदाबाद</span> · MVN Aravali Hills</p>
-    <p class="lede">You're a student. It's a weekday morning, 7:45, and the bell rings soon. Walk in through the palm-lined gate and live a school day.</p>
+    <p class="lede">You're a student in XI-B. It's a weekday morning, 7:45, and the bell rings soon. Walk in through the palm-lined gate and live a school day: attend class or bunk it, pick a fight, ask someone out, dance in the corridor. Just don't let a teacher see you.</p>
     <div class="row">
       <label>Play as</label>
       <div class="seg" id="genderSeg">
@@ -77,10 +79,12 @@
       </div></div>
     <div class="row"><label for="invY">Invert mouse Y</label><input id="invY" type="checkbox"></div>
     <details><summary>Controls</summary>
-      <p><kbd>W A S D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · <kbd>E</kbd> talk, sit, open doors, read notices · <kbd>V</kbd> first or third person · <kbd>M</kbd> map · <kbd>Esc</kbd> this menu</p>
+      <p><kbd>W A S D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · <kbd>E</kbd> talk, sit, open doors, read notices · <kbd>F</kbd> or left click punch · <kbd>R</kbd> ask someone out · <kbd>G</kbd> dance · <kbd>H</kbd> wave · <kbd>T</kbd> skip to the bell when seated in your class · <kbd>V</kbd> first or third person · <kbd>M</kbd> map · <kbd>Esc</kbd> this menu</p>
+      <p>Your class is XI-B on the 1st floor. Sit in it during a period to attend. Teachers, the VP and the guard act like cops: if they see you fight or bunk you get stars 🚨 and they come after you. Run and stay out of sight until the stars fade, or get sent to the Principal.</p>
     </details>
+    <details open><summary>Your day</summary><div id="stats"></div></details>
     <details><summary>Credits</summary>
-      <p>Built with three.js (MIT). Every model, texture and sound is made in code for this game. The school layout is based on photos and a student's description, not exact plans.</p>
+      <p>Built with three.js (MIT). Characters and animations by Quaternius (CC0). Map data © OpenStreetMap contributors and Overture Maps Foundation. Buildings, textures and sounds are made in code for this game. Room layouts are based on photos and a student's description, not exact plans.</p>
     </details>
   </div>
 </section>

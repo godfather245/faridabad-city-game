@@ -101,6 +101,7 @@ export function makePerson(o = {}) {
   const p = {
     group: g, root, hips, torso, legs, arms, head, phase, gender: o.gender,
     pose: 'stand', // stand | walk | run | sit | swim | wave | talk | play
+    act() { return 0; }, recover() {}, busy: false,
     animate(dt, speed = 0) {
       const pose = this.pose;
       if (pose === 'sit') {

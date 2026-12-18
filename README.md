@@ -15,10 +15,11 @@ An open-world, third-person browser game set in Faridabad. It starts with the MV
 - The junior wing (closed, modelled from outside)
 - Main road with cars, autos, e-rickshaws, bikes and buses that stop and honk; shops, chai stall, auto stand, housing societies and the Aravalli hills
 - About 300 rigged, animated people (students in uniform with ties, ID cards, skirts and backpacks; teachers in sarees and kurtas; staff and locals) who walk, jog, sit, swim and talk in Hinglish, plus full classes in session
+- School life: a real XI-B timetable (attend a period by sitting in class, or bunk it), fights with punches, hit reactions and knockouts, crowds that gather round to watch, teachers, the VP and the guard who act like cops (trouble stars, chases, getting caught and sent to the Principal), asking someone out, dancing, waving and kicking the football
 - Day and night cycle, school bells, procedural sound, minimap and full map
 
 ## Controls
-`WASD` move · `Shift` run · `Space` jump · `E` talk, sit, open, read · `V` first or third person · `M` map · `Esc` menu · mouse wheel zoom
+`WASD` move · `Shift` run · `Space` jump · `E` talk, sit, open, read · `F` or left click punch · `R` ask out · `G` dance · `H` wave · `T` skip to the bell (seated in class) · `V` first or third person · `M` map · `Esc` menu · mouse wheel zoom
 
 ## Run locally
 Serve the folder with any static server, for example `python3 -m http.server`, then open http://localhost:8000. Debug options in the URL: `?at=x,y,z,yaw` to start at a spot, `?t=21` for the hour, `?q=low|medium|high` for graphics.

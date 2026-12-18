@@ -220,7 +220,7 @@ export class People {
       const sh = vis && dist < 40;
       if (sh !== n.sh) { n.sh = sh; n.p.group.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
       const far = !vis || dist > 60;
-      if (n.talkT > 0) {
+      if (n.talkT > 0 && (n.mode !== 'scripted' || n.kind === 'date')) {
         n.talkT -= dt;
         if (n.mode !== 'sitStill' && n.mode !== 'swim') { n.yaw = lerpA(n.yaw, n.faceYaw, Math.min(1, dt * 6)); n.p.pose = 'talk'; n.p.animate(dt, 0); }
         else n.p.animate(dt, 0);
@@ -260,6 +260,7 @@ export class People {
           const o = ROAD.at(n.s); const nx = o.x + o.lx * n.d, nz = o.z + o.lz * n.d;
           n.yaw = Math.atan2(o.tx * n.dir, o.tz * n.dir); n.x = nx; n.z = nz; n.p.pose = 'walk'; if (!far) n.p.animate(dt, n.speed); break;
         }
+        case 'scripted': n.st += dt; n.script(n, dt, far); break;
         case 'sitStill': n.p.pose = 'sit'; if (!far) n.p.animate(dt, 0); break;
         case 'teach': n.p.pose = 'teach'; if (!far) n.p.animate(dt, 0); n.yaw = n.room.teacherSpot.yaw + Math.sin(t * 0.4 + n.x) * 0.5; break;
         case 'chat': n.p.pose = Math.sin(t * 0.7 + n.x * 3) > 0.3 ? 'talk' : 'stand'; if (!far) n.p.animate(dt, 0); break;
