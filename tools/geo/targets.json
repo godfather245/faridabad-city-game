@@ -1,0 +1,33 @@
+{
+ "about": "Every place planned for v1. 'at' is lat,lon (null = still unknown). 'conf': confirmed (in the game or checked by the user), candidate (found in OSM by name, the user must confirm on the layout check-in), missing (ask the user for a Google Maps link, or try tools/geo/find.py). 'xz' is the game position from tools/geo/frame.py. Update this file whenever a location is confirmed or a place ships.",
+ "slice": { "about": "the v1 map area, lat/lon box", "lat": [28.39, 28.50], "lon": [77.27, 77.33] },
+ "targets": [
+  { "id": "mvn", "name": "MVN Aravali Hills", "kind": "school", "level": "hub", "at": [28.44777, 77.28232], "xz": [0, 0], "conf": "confirmed", "status": "in game (legacy)" },
+  { "id": "sector43", "name": "Surajkund Road, Sector 43", "kind": "road", "level": "block", "at": [28.44777, 77.28232], "xz": [0, 0], "conf": "confirmed", "status": "in game (legacy)" },
+
+  { "id": "death-valley", "name": "Death Valley", "kind": "park", "level": "hub", "at": [28.44943, 77.27419], "xz": [-812.6, -81.0], "conf": "candidate", "source": "OSM lake 'Death Valley'", "notes": "Must be reachable by road (user). Hangout spot around the lake." },
+  { "id": "greenfield", "name": "Greenfield", "kind": "society", "level": "hub", "at": [28.4618, 77.29383], "xz": [920.3, -1681.9], "conf": "candidate", "source": "OSM 'Greenfield' (admin area)" },
+  { "id": "ibiza", "name": "Ibiza", "kind": "society", "level": "hub", "at": [28.48293, 77.28959], "xz": [211.8, -3946.7], "conf": "candidate", "source": "OSM 'Ibiza Town' (residential)" },
+  { "id": "omaxe-hills", "name": "Omaxe Hills", "kind": "society", "level": "hub", "at": null, "conf": "missing" },
+  { "id": "hills-1", "name": "Hills 1", "kind": "society", "level": "hub", "at": null, "conf": "missing" },
+  { "id": "hills-2", "name": "Hills 2", "kind": "society", "level": "hub", "at": null, "conf": "missing" },
+  { "id": "forespa", "name": "Forespa", "kind": "society", "level": "hub", "at": null, "conf": "missing" },
+
+  { "id": "crown-interiorz", "name": "Crown Interiorz Mall", "kind": "mall", "level": "hub", "at": [28.46971, 77.30726], "xz": [2113.0, -2716.5], "conf": "candidate", "source": "OSM mall", "notes": "On Mathura Road (NH 44)." },
+  { "id": "sector-21c-market", "name": "Sector 21C market", "kind": "market", "level": "hub", "at": null, "conf": "missing", "notes": "Sector 21C area centre is 28.43016, 77.29561 (game 1537.7, 1766.1); the market spot itself is unknown." },
+
+  { "id": "mr-charmwood", "name": "Manav Rachna, Charmwood", "kind": "school", "level": "landmark", "at": null, "conf": "missing", "notes": "OSM has 'Manav Rachna International School' at 28.49502, 77.28798 (game -114.4, -5252.7): ask the user if that is the Charmwood one." },
+  { "id": "dps", "name": "DPS Faridabad", "kind": "school", "level": "landmark", "at": null, "conf": "missing", "notes": "Two OSM candidates: 28.41993, 77.31197 (game 3269.7, 2684.7) and 28.39091, 77.34901 (game 7273.5, 5406.9, outside the slice). Ask which." },
+  { "id": "mdis-19", "name": "MDIS, Sector 19", "kind": "school", "level": "landmark", "at": null, "conf": "missing" },
+  { "id": "mris-21c", "name": "MRIS, Sector 21C", "kind": "school", "level": "landmark", "at": null, "conf": "missing" },
+
+  { "id": "nh44", "name": "Mathura Road (NH 44) with the Violet Line metro", "kind": "corridor", "level": "landmark", "conf": "confirmed",
+    "notes": "Built as segments of about 400 m (ids nh44-01, nh44-02, ...). Buildings on both sides: real footprints and heights, outside only. Metro viaduct and stations along it.",
+    "points": [
+     { "name": "Badarpur Border metro (north end)", "at": [28.49581, 77.30235], "xz": [1269.6, -5518.0] },
+     { "name": "Sarai metro", "at": [28.4782, 77.30482], "xz": [1756.9, -3617.3] },
+     { "name": "Mathura Road flyover", "at": [28.45044, 77.30776], "xz": [2432.3, -609.2] },
+     { "name": "Neelam Chowk Ajronda metro (south end)", "at": [28.39766, 77.31236], "xz": [3620.5, 5122.3] }
+    ] }
+ ]
+}

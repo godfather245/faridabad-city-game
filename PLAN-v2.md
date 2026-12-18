@@ -1,5 +1,7 @@
 # NCR Simulator v2: real map, real-looking people, more to do
 
+> Superseded by `ROADMAP.md` (Dec 2026). Kept for background.
+
 ## 1. Real map, to scale (the main thing)
 - **Where it is:** MVN Aravali Hills, Gadakhor Basti, Sector 43, on the Surajkund–Badkhal road. OpenStreetMap plot "Moden Vidya Niketan" at 77.2823 E, 28.4478 N, about 230 × 160 m. Aravali International School is to the south and Manav Rachna University to the north.
 - **Sources** (all usable offline once fetched):
