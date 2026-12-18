@@ -56,7 +56,7 @@ You play a regular local guy (or girl). You walk, drive a car or scooter on the 
 
 Ask for these when the task that needs them comes up, or all together if the user offers. Record answers in `tools/geo/targets.json`.
 
-- [ ] Google Maps links for **Omaxe Hills, Hills 1, Hills 2, Forespa**
+- [ ] Google Maps link for **Forespa** (not in the map data). Confirm that **Hills 1 and Hills 2** are Omaxe Hills 1 and Omaxe Hills II, found at about 28.4605, 77.2890 (`find.py`)
 - [ ] Google Maps links for **Manav Rachna Charmwood, MDIS 19, MRIS 21C**. Also: is "Manav Rachna International School" at 28.49502, 77.28798 the Charmwood one?
 - [x] **DPS:** 28.41993, 77.31197 (confirmed by the user)
 - [ ] The exact **Sector 21C market** spot
@@ -85,7 +85,7 @@ Ask for these when the task that needs them comes up, or all together if the use
   - `kid` stays.
 - **Done when:** a scratch place with `resident` and `kid` people shows only adults and kids. Build it with the skill's tools anywhere in the slice, check it with `place.mjs`, then delete it and run `build_place.py --index` before committing.
 
-### [ ] 0.3 A tool to find places by name
+### [x] 0.3 A tool to find places by name
 - **New file:** `tools/geo/find.py "<name>"`.
 - **Do:**
   - Fetch Overture `place` and `building` rows for the slice box once into `_cache/slice/`. Reuse the fetch code from `fetch_place.py` with `--bbox`.

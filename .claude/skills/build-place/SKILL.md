@@ -24,6 +24,8 @@ You need from the user:
 - **Reference photos**, pasted in chat: the gate, the road in front, the main buildings, any signature spot. **Never commit or save them in the repo** (keep them in the conversation, or in `_refs/`, which is gitignored).
 - **What matters**: which spots should be enterable (key spots only: a lobby, a clubhouse, a shop, never every flat), the names on boards, the wall and gate colours.
 
+If they only give a name, try `python3 tools/geo/find.py "name"` first (it searches every named place, building and water body in the v1 slice and prints game x/z). Treat results as **candidates** and confirm them with the user; if nothing close comes back, ask for a link.
+
 If a link is a short `maps.app.goo.gl` link, fetch it to get the coordinates from the redirect. Convert with:
 ```
 python3 tools/geo/frame.py 28.4290 77.3110        # prints game x, z
