@@ -1,7 +1,7 @@
 // Everyone else: seated classes (instanced), walkers, staff, sports games and dialogue.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makePerson, randomStudent, randomAdult, SKIN, HAIR } from '../models/people.js';
+import { makePerson, randomStudent, randomKid, randomAdult, SKIN, HAIR } from '../models/people.js';
 import { HUMANS, bakePose, crowdMaterial, skinTintOf } from '../models/humans.js';
 import { rooms, CY, yF, G, NF, GATE, ENTRANCE } from '../map/mvn.js';
 import { ROAD } from '../map/surroundings.js';
@@ -204,11 +204,13 @@ export class People {
   //   {kind: 'guard'|'vendor', at: [x, z, yaw], name?, lines?}
   //   {kind: 'resident'|'kid'|'maid'|'walker', area: [x0, z0, x1, z1], n, y?}
   //   {kind: 'walker'|'resident', path: [[x, z], ...], n}       walk up and down a path
+  //   {kind: 'student', ...}  a school student in uniform with a bag: only for schools and school gates
+  // Everyone else is an adult in everyday clothes, or a kid in everyday clothes; never a student.
   addPlace(id, specs) {
     for (const sp of specs) {
-      const y = sp.y ?? 0.03, lines = sp.lines || LINES[sp.kind === 'guard' ? 'societyGuard' : sp.kind === 'kid' ? 'kid' : sp.kind === 'vendor' ? 'vendor' : 'resident'];
-      const who = () => sp.kind === 'kid' ? randomStudent({ scale: 0.7 }) : sp.kind === 'guard' ? randomAdult('guard') : sp.kind === 'maid' || sp.kind === 'vendor' ? randomAdult('local') : (rnd() < 0.25 ? randomStudent({ bag: rnd() < 0.5 }) : randomAdult('local'));
-      const name = sp.name || { guard: 'Guard bhaiya', kid: 'Kid', vendor: 'Vendor', maid: 'Didi' }[sp.kind] || 'Resident';
+      const y = sp.y ?? 0.03, lines = sp.lines || LINES[{ guard: 'societyGuard', kid: 'kid', vendor: 'vendor', student: 'student' }[sp.kind] || 'resident'];
+      const who = () => sp.kind === 'student' ? randomStudent({ bag: sp.bag ?? true }) : sp.kind === 'kid' ? randomKid() : sp.kind === 'guard' ? randomAdult('guard') : sp.kind === 'maid' ? randomAdult('local', 'girl') : randomAdult('local');
+      const name = sp.name || { guard: 'Guard bhaiya', kid: 'Kid', vendor: 'Vendor', maid: 'Didi', student: 'Student' }[sp.kind] || 'Resident';
       if (sp.at) { this.add(who(), { x: sp.at[0], y, z: sp.at[1], yaw: sp.at[2] || 0, mode: 'idle', lines, name, always: true, placeId: id }); continue; }
       for (let i = 0; i < (sp.n || 1); i++) {
         if (sp.path) {

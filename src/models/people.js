@@ -152,8 +152,13 @@ export function randomStudent(opts = {}) {
   const shirt = pick([0xf4f1ea, 0xeadcc8, 0xf4f1ea]);
   return makePerson({ gender: girl ? 'girl' : 'boy', style: 'uniform', shirt, pants: 0x5a3626, skirt: girl && rnd() < 0.5, backpack: opts.bag ? pick([0x1f3a68, 0x8b1e2e, 0x2e5d3a, 0x333333, 0x5b2a86]) : null, scale: opts.scale, glasses: rnd() < 0.15, long: rnd() < 0.3, blazer: opts.blazer ? 0x5a2a1f : undefined });
 }
-export function randomAdult(kind) {
-  const girl = rnd() < 0.5;
+// A kid in everyday clothes (not a school uniform): for societies, markets and parks.
+export function randomKid(opts = {}) {
+  const girl = opts.gender ? opts.gender === 'girl' : rnd() < 0.5;
+  return makePerson({ gender: girl ? 'girl' : 'boy', style: 'casual', shirt: pick([0xe53e3e, 0x3182ce, 0xf6e05e, 0x38a169, 0xed64a6, 0xed8936, 0x805ad5]), pants: pick([0x2a4365, 0x1a202c, 0x4a4033, 0x9c8f7a, 0x2b6cb0]), long: girl && rnd() < 0.6, short: !girl, scale: opts.scale ?? rr(0.62, 0.78) });
+}
+export function randomAdult(kind, gender) {
+  const girl = gender ? gender === 'girl' : rnd() < 0.5;
   if (kind === 'teacher') return girl
     ? makePerson({ gender: 'girl', style: rnd() < 0.5 ? 'saree' : 'kurta', shirt: pick([0x2b6cb0, 0x9b2c5c, 0x2f855a, 0xc05621, 0x6b46c1, 0x718096]), pants: 0x2d3748, long: true, glasses: rnd() < .4, scale: 1 })
     : makePerson({ gender: 'boy', style: 'teacher', shirt: pick([0x7d9bc1, 0xe2e2e2, 0xa0aec0, 0x9c8f7a, 0x5b7fa6]), pants: pick([0x2d3748, 0x4a4033, 0x1a202c]), glasses: rnd() < .4 });

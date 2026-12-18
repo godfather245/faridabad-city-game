@@ -77,7 +77,7 @@ Ask for these when the task that needs them comes up, or all together if the use
   - Old saves that still have the uniform from when it was the default (outfit 0, no `v`) move to the new default once; any later choice is kept.
 - **Done when:** a fresh start (clear `localStorage`) shows no bag; picking "School uniform" shows it; the HUD only appears at MVN; `node tools/test/place.mjs mvn` passes with no errors.
 
-### [ ] 0.2 People outside schools are locals, not students
+### [x] 0.2 People outside schools are locals, not students
 - **File:** `src/game/npcs.js`, `addPlace()`, the `who()` helper.
 - **Do:**
   - `resident`, `walker` and `vendor` become `randomAdult('local')`, with no bags.

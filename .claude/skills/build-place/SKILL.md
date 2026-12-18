@@ -90,7 +90,9 @@ Keep the total under 40 (the budget). They are tagged to the place and removed w
 { "kind": "walker",   "path": [[x, z], [x, z], [x, z]], "n": 3 },
 { "kind": "vendor",   "at": [x, z, yaw], "name": "Sabziwala", "lines": ["Taaza sabzi!", "Bhaiya 40 ka kilo"] }
 ```
-Gates with a width get a guard automatically. Kinds: `resident`, `kid`, `maid`, `walker`, `guard`, `vendor`. `lines` (optional) are Hinglish things they say.
+Gates with a width get a guard automatically. Kinds: `resident`, `kid`, `maid`, `walker`, `guard`, `vendor`, and `student`. `lines` (optional) are Hinglish things they say.
+
+Everyone except `student` is an adult or a kid in everyday clothes. **Use `student` (uniform plus a bag) only for schools and school gates**, never in societies or markets: `{ "kind": "student", "area": [...], "n": 10 }`, or `"bag": false` for no bag.
 
 ### edits (fix the data)
 Data is often wrong. Fix it here, never in `data.js` (it is regenerated). The `//` notes below explain each line; leave them out of the real file (it must be plain JSON).
