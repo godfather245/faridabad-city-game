@@ -32,9 +32,10 @@
 - **Small fun things:** emotes and dance, kicking a football, shooting hoops, canteen food, chai, swimming, sleeping in class, raising your hand, pranks.
 
 ## Status
-- [ ] Characters module and player/NPC swap
-- [ ] Real campus rebuild
-- [ ] Real roads and neighbours
-- [ ] Fights and discipline
-- [ ] Timetable, bunk or attend
-- [ ] Ask out, phone, emotes, small activities
+- [x] Characters module and player/NPC swap (Quaternius CC0 bodies, shader-painted uniforms, baked seated classes)
+- [x] Real campus rebuild (traced footprint, floors, courtyard, grounds, pool)
+- [x] Real roads and neighbours (OSM/Overture roads, ~140 buildings, ~10k trees, Surajkund Road traffic in lanes)
+- [x] Fights and discipline (punches, knockouts, crowds, stars, chases, Principal's office)
+- [x] Timetable, bunk or attend (XI-B periods on the HUD, T skips to the bell)
+- [x] Ask out, emotes, small activities (ask out, dance, wave, football kicks); phone still to do
+- [ ] Next: phone (messages, map, camera), main gate position check with a real photo, junior wing interior, more of Faridabad
