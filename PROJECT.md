@@ -23,8 +23,9 @@ Locals who know these places, and people who want to explore their own city in a
 - Likely both, starting with daily life
 
 ## Tech stack
-- **Game:** three.js, TypeScript, Vite
-- **Physics:** Rapier
+- **Game:** three.js (vendored in `vendor/three`), plain JavaScript ES modules, no build step, so GitHub Pages can serve the repo as is
+- **Physics:** custom box collision and walkable floors and ramps (`src/engine/world.js`); Rapier later if driving needs it
+- **Models, textures, sound:** all made in code (boxes and canvas textures, WebAudio), no downloaded assets yet
 - **Multiplayer (later):** Socket.IO with an Express server
 - **Hosting:** Firebase Hosting (free plan), with a custom domain later
 - **Code and assets:** this GitHub repo

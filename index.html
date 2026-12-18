@@ -1,2 +1,92 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Faridabad City Game</title></head><body style="font-family:sans-serif;text-align:center;padding:40px"><h1>Faridabad City Game</h1><p>Coming soon.</p></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NCR Simulator · Faridabad</title>
+<meta name="description" content="NCR Simulator: an open-world, third-person browser game set in Faridabad. Start at the MVN Aravali Hills school, walk the corridors, enter classrooms, labs, the canteen and the courtyard, and explore the road outside.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&family=Noto+Sans+Devanagari:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" hidden>
+  <div id="place"><b id="placeName">MVN Aravali Hills</b><span id="placeSub"></span></div>
+  <div id="clock"><b id="clockTime">7:45 AM</b><span id="clockDay">Monday</span></div>
+  <div id="prompt" hidden><kbd>E</kbd><span id="promptText"></span></div>
+  <div id="subs"></div>
+  <canvas id="minimap" width="200" height="200"></canvas>
+  <div id="hint">Click to look around · <kbd>WASD</kbd> move · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · <kbd>E</kbd> interact · <kbd>V</kbd> camera · <kbd>M</kbd> map · <kbd>Esc</kbd> menu</div>
+  <div id="cross"></div>
+</div>
+
+<div id="bigmap" hidden><canvas id="bigmapCanvas"></canvas><p>Map · press <kbd>M</kbd> to close</p></div>
+
+<div id="note" hidden><div class="paper"><h3 id="noteTitle"></h3><div id="noteBody"></div><button id="noteClose">Close</button></div></div>
+
+<section id="title">
+  <div class="panel">
+    <h1>NCR Simulator</h1>
+    <p class="sub">Faridabad · <span lang="hi">फ़रीदाबाद</span> · MVN Aravali Hills</p>
+    <p class="lede">You're a student. It's a weekday morning, 7:45, and the bell rings soon. Walk in through the palm-lined gate and live a school day.</p>
+    <div class="row">
+      <label>Play as</label>
+      <div class="seg" id="genderSeg">
+        <button data-v="boy" class="on">Boy</button>
+        <button data-v="girl">Girl</button>
+      </div>
+    </div>
+    <div class="row">
+      <label for="nameIn">Your name</label>
+      <input id="nameIn" maxlength="16" value="Aarav" autocomplete="off">
+    </div>
+    <div class="row">
+      <label>Outfit</label>
+      <div class="swatches" id="outfitSeg"></div>
+    </div>
+    <div class="row">
+      <label>Start at</label>
+      <div class="seg" id="spawnSeg">
+        <button data-v="gate" class="on">Main gate</button>
+        <button data-v="reception">Reception</button>
+        <button data-v="courtyard">Courtyard</button>
+      </div>
+    </div>
+    <button id="play" class="cta" disabled>Loading the school…</button>
+    <p class="fine">Unofficial fan project. Not affiliated with Modern Vidya Niketan. The layout is built from photos and memory, so it isn't exact. All people, shops and brands in the game are fictional. Best on a laptop with a mouse.</p>
+  </div>
+</section>
+
+<section id="pause" hidden>
+  <div class="panel">
+    <h2>Paused</h2>
+    <button id="resume" class="cta">Resume</button>
+    <div class="row"><label for="qual">Graphics</label>
+      <select id="qual"><option value="high">High (shadows)</option><option value="medium" selected>Medium</option><option value="low">Low (fastest)</option></select></div>
+    <div class="row"><label for="sens">Mouse speed</label><input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="1"></div>
+    <div class="row"><label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05" value="0.7"></div>
+    <div class="row"><label>Time of day</label>
+      <div class="seg" id="timeSeg">
+        <button data-v="7.75">Morning</button><button data-v="12.5">Noon</button><button data-v="17.5">Evening</button><button data-v="21">Night</button>
+      </div></div>
+    <div class="row"><label for="invY">Invert mouse Y</label><input id="invY" type="checkbox"></div>
+    <details><summary>Controls</summary>
+      <p><kbd>W A S D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · <kbd>E</kbd> talk, sit, open doors, read notices · <kbd>V</kbd> first or third person · <kbd>M</kbd> map · <kbd>Esc</kbd> this menu</p>
+    </details>
+    <details><summary>Credits</summary>
+      <p>Built with three.js (MIT). Every model, texture and sound is made in code for this game. The school layout is based on photos and a student's description, not exact plans.</p>
+    </details>
+  </div>
+</section>
+
+<div id="loading"><div><b>Building MVN Aravali Hills…</b><span id="loadStep">Laying the foundations</span></div></div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
